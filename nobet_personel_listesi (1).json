@@ -1,0 +1,84 @@
+[
+  {
+    "gunAsiriYasak": false,
+    "ad": "Hüseyin Çanak",
+    "rutbe": "SK",
+    "hedefNobet": 7,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Abdullah Arıkan",
+    "rutbe": "SK",
+    "hedefNobet": 8,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Yusuf Semih Koçak",
+    "rutbe": "K",
+    "hedefNobet": 8,
+    "izinler": [
+      22,
+      23,
+      24,
+      25
+    ]
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Eren Talha Aras",
+    "rutbe": "K",
+    "hedefNobet": 8,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Cansu Çiçek",
+    "rutbe": "K",
+    "hedefNobet": 8,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Furkan Irmak",
+    "rutbe": "AK",
+    "hedefNobet": 9,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Doğukan Tutar",
+    "rutbe": "AK",
+    "hedefNobet": 9,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Ali Murtaza Koçak",
+    "rutbe": "AK",
+    "hedefNobet": 9,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Gülce Özden Şimşek",
+    "rutbe": "AK",
+    "hedefNobet": 9,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Ümit Türk",
+    "rutbe": "C",
+    "hedefNobet": 10,
+    "izinler": []
+  },
+  {
+    "gunAsiriYasak": false,
+    "ad": "Abdullah Doğan",
+    "rutbe": "C",
+    "hedefNobet": 10,
+    "izinler": []
+  }
+]

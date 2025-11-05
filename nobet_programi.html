@@ -1,0 +1,2720 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelişmiş Nöbet Çizelgesi Planlayıcısı</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; padding: 20px; background-color: #f4f4f9; }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1 { color: #333; border-bottom: 2px solid #ccc; padding-bottom: 10px; }
+        .input-group { margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="number"], textarea, select { padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        input:not([style*="width"]):not([type="checkbox"]) { width: 100%; }
+        button { padding: 10px 15px; background-color: #5cb85c; color: white; border: none; border-radius: 4px; cursor: pointer; margin-right: 10px; }
+        button:hover { background-color: #4cae4c; }
+        
+        #personelListesi { border-top: 1px solid #ccc; padding-top: 10px; }
+        .personel-item { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            padding: 8px 0; 
+            border-bottom: 1px dashed #eee; 
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .personel-item > span { 
+            flex-basis: 150px; 
+            font-weight: bold;
+        }
+        .personel-item label { 
+            display: inline-block; 
+            margin-right: 5px; 
+            font-weight: normal; 
+            font-size: 0.9em;
+        }
+        .personel-item input, .personel-item select { margin-bottom: 0; padding: 5px; }
+        .personel-item select { width: 60px; }
+
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        /* Rütbe Sınıfları */
+        .sk { background-color: #ffe0b2; } 
+        .k { background-color: #c8e6c9; } 
+        .ak { background-color: #bbdefb; } 
+        .c { background-color: #f8bbd0; } 
+        .ihlal { background-color: #ffcccc; font-weight: bold; } /* 3 Kişi altı olan günler için */
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📅 Gelişmiş Nöbet Çizelgesi Planlayıcısı</h1>
+    
+    <div class="input-group">
+        <h2>🧑 Yeni Personel Ekle</h2>
+        <label for="ad">Ad Soyad:</label>
+        <input type="text" id="ad" placeholder="Örn: Ali Yılmaz">
+        
+        <div style="display: flex; gap: 15px; align-items: flex-end;">
+            <div style="flex-grow: 1;">
+                <label for="rutbe">Rütbe:</label>
+                <select id="rutbe" style="width: 100%;">
+                    <option value="SK">Süper Kıdemli (SK)</option>
+                    <option value="K">Kıdemli (K)</option>
+                    <option value="AK">Ara Kıdemli (AK)</option>
+                    <option value="C">Çömez (Ç)</option>
+                </select>
+            </div>
+            <div style="flex-grow: 1;">
+                <label for="nobetSayisi">Hedef Nöbet Sayısı:</label>
+                <input type="number" id="nobetSayisi" value="10" min="1" style="width: 100%;">
+            </div>
+        </div>
+        
+        <label for="izinGunleri">İzin Günleri (Virgülle Ayırın - Ayın Günleri 1-31):</label>
+        <input type="text" id="izinGunleri" placeholder="Örn: 5, 12, 23">
+        
+        <label style="display: flex; align-items: center; margin-bottom: 10px;">
+            <input type="checkbox" id="gunAsiriYasak" style="width: auto; margin-right: 5px;"> 
+            Bu Kişiye Asla Gün Aşırı Yazma (Katı Kural)
+        </label>
+        
+        <button onclick="personelEkle()">➕ Personel Ekle</button>
+    </div>
+
+    <div class="input-group">
+        <h2>📝 Personel Listesi ve Düzenleme</h2>
+        <div id="personelListesi">
+            </div>
+        <div style="margin-top: 15px;">
+            <button onclick="exportJSON()">⬇️ JSON İndir</button>
+            <button onclick="importJSON()">⬆️ JSON Yükle</button>
+            <input type="file" id="jsonInput" style="display: none;" onchange="handleFileSelect(event)">
+        </div>
+    </div>
+    
+    <div class="input-group">
+        <h2>🤝 Global Kısıtlamalar</h2>
+        <label>1. Belirlenen Sayı Kadar Beraber Yazılacak İkili (Ad A, Ad B, Sayı - Virgülle Ayırın. Örn: Ali, Betül, 5):</label>
+        <input type="text" id="pairedDutiesInput" placeholder="Örn: Süper Ali, Kıdemli Betül, 5">
+        
+        <label>2. Asla Aynı Nöbette Olmayacak İkililer (Ad A, Ad B - Virgülle Ayırın. Örn: Cem, Derya):</label>
+        <input type="text" id="mutuallyExclusiveInput" placeholder="Örn: Ara Cem, Çömez Derya">
+    </div>
+
+
+    <div class="input-group">
+        <h2>🗓️ Çizelge Oluştur</h2>
+        
+        <div style="display: flex; gap: 15px; margin-bottom: 10px;">
+            <div style="flex-grow: 1;">
+                <label for="excelYil">Excel için Yıl:</label>
+                <select id="excelYil" style="width: 100%;"></select>
+            </div>
+            <div style="flex-grow: 1;">
+                <label for="excelAy">Excel için Ay:</label>
+                <select id="excelAy" style="width: 100%;"></select>
+            </div>
+        </div>
+        <label for="ayGunSayisi">Ayın Gün Sayısı:</label>
+        <input type="number" id="ayGunSayisi" value="30" min="28" max="31" style="width: 100px;">
+        <label for="denemeSayisi">Deneme Sayısı (Max 1000):</label>
+        <input type="number" id="denemeSayisi" value="1000" min="1" max="1000" style="width: 100px;">
+        <button onclick="optimizeCizelge()">🚀 Çizelgeyi Başlat (Optimize)</button>
+    </div>
+
+    <div id="cizelgeSonucu">
+        </div>
+</div>
+
+<script>
+    let personel = [];
+    const RUTBE_SIRASI = ["SK", "K", "AK", "C"];
+    const MAX_GUN_ASIRI = 2; 
+    const MIN_PERSONEL_PER_DAY = 3; 
+    
+    let globalConstraints = {
+        pairedDuties: [],
+        mutuallyExclusive: []
+    };
+    
+    const RUTBE_OPTIONS = `
+        <option value="SK">SK</option>
+        <option value="K">K</option>
+        <option value="AK">AK</option>
+        <option value="C">Ç</option>
+    `;
+
+    // Varsayılan Test Verisi
+    personel.push({ ad: "hh", rutbe: "SK", hedefNobet: 7, kalanNobet: 7, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "abda", rutbe: "SK", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false }); 
+    personel.push({ ad: "ysk", rutbe: "K", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "eren", rutbe: "K", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "cans", rutbe: "K", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "ff", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "dt", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "aa", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "gg", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "üm", rutbe: "C", hedefNobet: 10, kalanNobet: 10, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "abdd", rutbe: "C", hedefNobet: 10, kalanNobet: 10, izinler: [], gunAsiriYasak: false });
+
+    guncelListeyiGoster();
+
+    // YENİ: Yıl ve Ay seçicilerini doldur
+    function setupTarihSeciciler() {
+        const yilSelect = document.getElementById('excelYil');
+        const aySelect = document.getElementById('excelAy');
+        
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth(); // 0-11
+        
+        // Yılları doldur (Geçmiş 2 yıl + gelecek 5 yıl)
+        for (let i = currentYear - 2; i <= currentYear + 5; i++) {
+            const option = document.createElement('option');
+            option.value = i;
+            option.text = i;
+            if (i === currentYear) {
+                option.selected = true;
+            }
+            yilSelect.appendChild(option);
+        }
+        
+        // Ayları doldur
+        const aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        aylar.forEach((ay, index) => {
+            const option = document.createElement('option');
+            option.value = index; // 0-11
+            option.text = ay;
+            if (index === currentMonth) {
+                option.selected = true;
+            }
+            aySelect.appendChild(option);
+        });
+    }
+    setupTarihSeciciler(); // Sayfa yüklendiğinde tarihleri ayarla
+
+
+    // -------------------------------------------
+    // Personel Yönetimi ve JSON (Korundu)
+    // -------------------------------------------
+
+    function personelEkle() {
+        const ad = document.getElementById('ad').value.trim();
+        const rutbe = document.getElementById('rutbe').value;
+        const nobetSayisi = parseInt(document.getElementById('nobetSayisi').value);
+        const izinlerStr = document.getElementById('izinGunleri').value.trim();
+        const gunAsiriYasak = document.getElementById('gunAsiriYasak').checked;
+
+        const izinler = izinlerStr.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n) && n > 0 && n <= 31);
+
+        if (!ad || isNaN(nobetSayisi) || nobetSayisi <= 0) {
+            alert("Lütfen geçerli bir Ad ve Hedef Nöbet Sayısı giriniz.");
+            return;
+        }
+        if (personel.some(p => p.ad === ad)) {
+            alert("Bu isimde bir personel zaten mevcut.");
+            return;
+        }
+
+        personel.push({
+            ad: ad,
+            rutbe: rutbe,
+            hedefNobet: nobetSayisi,
+            kalanNobet: nobetSayisi, 
+            izinler: izinler,
+            gunAsiriYasak: gunAsiriYasak
+        });
+
+        guncelListeyiGoster();
+        document.getElementById('ad').value = '';
+        document.getElementById('nobetSayisi').value = '10';
+        document.getElementById('izinGunleri').value = '';
+        document.getElementById('gunAsiriYasak').checked = false;
+    }
+    
+    function guncelListeyiGoster() {
+        const listeDiv = document.getElementById('personelListesi');
+        listeDiv.innerHTML = '';
+
+        personel.forEach((p, index) => {
+            const div = document.createElement('div');
+            div.className = 'personel-item';
+            
+            let selectOptions = RUTBE_OPTIONS.replace(`value="${p.rutbe}"`, `value="${p.rutbe}" selected`);
+
+            div.innerHTML = `
+                <label>Ad: <input type="text" id="ad-${index}" value="${p.ad}" style="width: 100px;"></label>
+                <label>Rütbe: <select id="rutbe-${index}" style="width: 60px;">${selectOptions}</select></label>
+                <label>Hedef: <input type="number" id="nobet-${index}" value="${p.hedefNobet}" min="1" style="width: 45px; text-align: center;"></label>
+                <label>İzinler: <input type="text" id="izin-${index}" value="${p.izinler.join(', ')}" style="width: 80px;" placeholder="Örn: 5, 12"></label>
+                <label title="Katı Gün Aşırı Yasağı">G.A. Yasak: <input type="checkbox" id="yasak-${index}" ${p.gunAsiriYasak ? 'checked' : ''}></label>
+                <button onclick="personelGuncelle(${index})" style="background-color: #007bff; margin-left: 10px;">Güncelle</button>
+                <button onclick="personelSil(${index})" style="background-color: #f0ad4e;">Sil</button>
+            `;
+            listeDiv.appendChild(div);
+        });
+    }
+
+    function personelGuncelle(index) {
+        const yeniAd = document.getElementById(`ad-${index}`).value.trim();
+        const yeniRutbe = document.getElementById(`rutbe-${index}`).value;
+        const yeniNobet = parseInt(document.getElementById(`nobet-${index}`).value);
+        const yeniIzinlerStr = document.getElementById(`izin-${index}`).value.trim();
+        const yeniGunAsiriYasak = document.getElementById(`yasak-${index}`).checked;
+
+        const yeniIzinler = yeniIzinlerStr.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n) && n > 0 && n <= 31);
+
+        if (isNaN(yeniNobet) || yeniNobet <= 0 || !yeniAd) {
+            alert("Lütfen geçerli bir Ad, Rütbe ve Hedef Nöbet sayısı girin.");
+            guncelListeyiGoster(); 
+            return;
+        }
+        
+        if (personel.some((p, i) => i !== index && p.ad === yeniAd)) {
+            alert("Bu isimde başka bir personel zaten mevcut.");
+            guncelListeyiGoster(); 
+            return;
+        }
+
+        personel[index].ad = yeniAd;
+        personel[index].rutbe = yeniRutbe;
+        personel[index].hedefNobet = yeniNobet;
+        personel[index].kalanNobet = yeniNobet; 
+        personel[index].izinler = yeniIzinler;
+        personel[index].gunAsiriYasak = yeniGunAsiriYasak;
+
+        guncelListeyiGoster(); 
+        alert(`${personel[index].ad} bilgileri güncellendi. Çizelgeyi yeniden oluşturmanız gerekmektedir.`);
+    }
+    
+    function personelSil(index) {
+        if (confirm(`${personel[index].ad} kişisini silmek istediğinizden emin misiniz?`)) {
+            personel.splice(index, 1);
+            guncelListeyiGoster();
+        }
+    }
+
+    // --- (Korundu) JSON FONKSİYONLARI ---
+    function exportJSON() {
+        const exportData = personel.map(p => {
+            const { kalanNobet, ...rest } = p;
+            return rest;
+        });
+        const dataStr = JSON.stringify(exportData, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'nobet_personel_listesi.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function importJSON() {
+        document.getElementById('jsonInput').click();
+    }
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                
+                personel = importedData.map(p => ({
+                    gunAsiriYasak: p.gunAsiriYasak || false, 
+                    ...p, 
+                    kalanNobet: p.hedefNobet 
+                }));
+                
+                guncelListeyiGoster();
+                alert("Personel listesi başarıyla yüklendi.");
+            } catch (error) {
+                alert("Dosya okuma hatası veya geçersiz JSON formatı.");
+                console.error(error);
+            }
+        };
+        reader.readAsText(file);
+    }
+    // --- BİTİŞ: JSON FONKSİYONLARI ---
+
+
+    function initializeGlobalConstraints() {
+        globalConstraints.pairedDuties = [];
+        globalConstraints.mutuallyExclusive = [];
+
+        const pairedInput = document.getElementById('pairedDutiesInput').value.trim();
+        if (pairedInput) {
+            const parts = pairedInput.split(',').map(p => p.trim());
+            if (parts.length === 3) {
+                globalConstraints.pairedDuties.push({
+                    personA: parts[0],
+                    personB: parts[1],
+                    requiredCount: parseInt(parts[2]),
+                    currentCount: 0 
+                });
+            } else {
+                alert("Beraber yazılacak ikili formatı hatalı (Ad A, Ad B, Sayı).");
+            }
+        }
+        
+        const exclusiveInput = document.getElementById('mutuallyExclusiveInput').value.trim();
+        if (exclusiveInput) {
+            const parts = exclusiveInput.split(',').map(p => p.trim());
+            if (parts.length === 2) {
+                globalConstraints.mutuallyExclusive.push([parts[0], parts[1]]);
+            } else {
+                alert("Asla aynı nöbette olmayacak ikili formatı hatalı (Ad A, Ad B).");
+            }
+        }
+    }
+
+
+    // -------------------------------------------
+    // Kural Kontrol ve Puanlama Fonksiyonları
+    // -------------------------------------------
+
+    function calculateTotalGunAsiri(atanmisPersonel) {
+        let totalGunAsiri = 0;
+        if (!atanmisPersonel) return 0; 
+        
+        atanmisPersonel.forEach(p => {
+             const nobetler = (p.atananGunler || []).sort((a, b) => a - b);
+             for(let i = 0; i < nobetler.length - 1; i++) {
+                 if (nobetler[i + 1] - nobetler[i] === 2) {
+                     totalGunAsiri++;
+                 }
+             }
+        });
+        return totalGunAsiri;
+    }
+
+    function calculateSchedulePenalty(atanmisPersonel) {
+        let totalPenalty = 0;
+        if (!atanmisPersonel) return Infinity; 
+
+        atanmisPersonel.forEach(p => {
+             const nobetler = (p.atananGunler || []).sort((a, b) => a - b);
+             let gunAsiriSayaci = 0;
+             let lastGunAsiriDay = -10; 
+
+             for(let i = 0; i < nobetler.length - 1; i++) {
+                 if (nobetler[i + 1] - nobetler[i] === 2) {
+                     gunAsiriSayaci++;
+                     totalPenalty += 10;
+                     if (nobetler[i] - lastGunAsiriDay === 2) {
+                         totalPenalty += 50; 
+                     }
+                     lastGunAsiriDay = nobetler[i];
+                 }
+             }
+
+             if (p.gunAsiriYasak && gunAsiriSayaci > 0) {
+                 totalPenalty += 10000;
+             }
+             if (!p.gunAsiriYasak && gunAsiriSayaci > MAX_GUN_ASIRI) {
+                 totalPenalty += (gunAsiriSayaci - MAX_GUN_ASIRI) * 1000;
+             }
+        });
+        return totalPenalty;
+    }
+
+    function calculateGunAsiri(gun, mevcutAtanmisGunler) {
+        let nobetler = [...mevcutAtanmisGunler];
+        if (!nobetler.includes(gun)) {
+            nobetler.push(gun);
+        }
+        nobetler.sort((a, b) => a - b);
+        let gunAsiriSayaci = 0;
+        for (let i = 0; i < nobetler.length - 1; i++) {
+            if (nobetler[i + 1] - nobetler[i] === 2) {
+                gunAsiriSayaci++;
+            }
+        }
+        return gunAsiriSayaci;
+    }
+
+    function uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi) {
+        const ad = p.ad;
+
+        // Kural 1: İzin/Çakışma
+        if (p.izinler.includes(gun + 1)) return { uygun: false, neden: "İzin Günü", gunAsiriSayisi: 0 };
+        const mevcutNobetler = atanacakGunlerListesi.get(ad) || [];
+        if (mevcutNobetler.includes(gun)) return { uygun: false, neden: "Aynı gün zaten atanmış", gunAsiriSayisi: 0 };
+        
+        // Kural 2: Ardışık Gün
+        if (mevcutNobetler.includes(gun - 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Önceki Gün)", gunAsiriSayisi: 0 };
+        if (mevcutNobetler.includes(gun + 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Sonraki Gün)", gunAsiriSayisi: 0 };
+
+        // Kural 3: Gün Aşırı
+        const gunAsiriSayaci = calculateGunAsiri(gun, mevcutNobetler);
+        if (p.gunAsiriYasak && gunAsiriSayaci > 0) return { uygun: false, neden: "Katı Gün Aşırı Yasağı", gunAsiriSayisi: gunAsiriSayaci };
+        if (gunAsiriSayaci > MAX_GUN_ASIRI && !p.gunAsiriYasak) return { uygun: false, neden: `Max ${MAX_GUN_ASIRI} Gün Aşırı Yasağı Aşıldı`, gunAsiriSayisi: gunAsiriSayaci };
+        
+        // Kural 5: Max 1 Çömez
+        if (p.rutbe === 'C') {
+            const comelzlerBugun = cizelge[gun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'C');
+            if (comelzlerBugun.length >= 1) return { uygun: false, neden: "Çömez Beraber Yazma Kısıtlaması", gunAsiriSayisi: 0 };
+        }
+        
+        // Kural 6: Mutually Exclusive (Asla Beraber Yazma)
+        const bugunAtananlar = cizelge[gun].filter(personelAd => personelAd !== null);
+        for (const exPair of globalConstraints.mutuallyExclusive) { 
+            const isPart = exPair.includes(ad);
+            if (isPart) {
+                const otherPerson = exPair.find(name => name !== ad);
+                if (bugunAtananlar.includes(otherPerson)) {
+                     return { uygun: false, neden: `Mutually Exclusive with ${otherPerson}`, gunAsiriSayisi: 0 };
+                }
+            }
+        }
+        
+        // Kural 7: Max 1 SK
+        if (p.rutbe === 'SK') {
+            const sklerBugun = cizelge[gun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'SK');
+            if (sklerBugun.length > 0) return { uygun: false, neden: "Aynı gün 2. SK Yasağı", gunAsiriSayisi: 0 };
+        }
+
+        return { uygun: true, neden: "Uygun", gunAsiriSayisi: gunAsiriSayaci };
+    }
+    
+    function uygunlukKontrol_ZORUNLU(p, gun, atanacakGunlerListesi) {
+        const ad = p.ad;
+        
+        if (p.izinler.includes(gun + 1)) return { uygun: false, neden: "İzin Günü" };
+        const mevcutNobetler = atanacakGunlerListesi.get(ad) || [];
+        if (mevcutNobetler.includes(gun)) return { uygun: false, neden: "Aynı gün zaten atanmış"};
+        if (mevcutNobetler.includes(gun - 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Önceki Gün)"};
+        if (mevcutNobetler.includes(gun + 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Sonraki Gün)"};
+        if (p.gunAsiriYasak) {
+            const gunAsiriSayaci = calculateGunAsiri(gun, mevcutNobetler);
+            if (gunAsiriSayaci > 0) {
+                 return { uygun: false, neden: "Katı Gün Aşırı Yasağı" };
+            }
+        }
+        return { uygun: true, neden: "Tamir için Uygun" };
+    }
+    
+    
+    // --- (Korundu) ATAMA FONKSİYONLARI ---
+    function atamaYap_Simple(p, gun, pozisyon, cizelge, atanacakGunlerListesi) {
+        cizelge[gun][pozisyon] = p.ad;
+        p.kalanNobet--;
+        const gunler = atanacakGunlerListesi.get(p.ad) || [];
+        gunler.push(gun);
+        gunler.sort((a, b) => a - b);
+        atanacakGunlerListesi.set(p.ad, gunler);
+    }
+
+    function atamaYap_Pool(p, gun, pozisyon, cizelge, atanacakGunlerListesi, currentConstraints) {
+        atamaYap_Simple(p, gun, pozisyon, cizelge, atanacakGunlerListesi);
+
+        for (const pair of currentConstraints.pairedDuties) {
+            if (pair.currentCount >= pair.requiredCount) continue; 
+            let partnerName = null;
+            if (p.ad === pair.personA) partnerName = pair.personB;
+            else if (p.ad === pair.personB) partnerName = pair.personA;
+            else continue; 
+            const partnersOnDay = cizelge[gun].includes(partnerName);
+            if (partnersOnDay) {
+                pair.currentCount++;
+                break; 
+            }
+        }
+    }
+
+    function atamayiGeriAl(p, gun, pozisyon, cizelge, atanacakGunlerListesi) {
+        cizelge[gun][pozisyon] = null;
+        p.kalanNobet++;
+        let gunler = atanacakGunlerListesi.get(p.ad) || [];
+        gunler = gunler.filter(g => g !== gun);
+        atanacakGunlerListesi.set(p.ad, gunler);
+    }
+    
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+
+    // -------------------------------------------
+    // "Akıllı Tamir" ve "Zorla Doldurma" Fonksiyonları
+    // -------------------------------------------
+    
+    function repairCizelge(cizelge, ayGunSayisi, personelKopyasi, initialAtananGunlerListesi) {
+        let repaired = false;
+        const atanacakGunlerListesi = new Map(initialAtananGunlerListesi);
+
+        let daysToFix = [];
+        for (let gun = 0; gun < ayGunSayisi; gun++) {
+            if (cizelge[gun][0] === null || (cizelge[gun][0] !== null && cizelge[gun].filter(n => n !== null).length < MIN_PERSONEL_PER_DAY)) {
+                 daysToFix.push(gun);
+            }
+        }
+        
+        if (daysToFix.length === 0) return {cizelge, finalPersonel: personelKopyasi, repaired: false}; 
+
+        let richDays = [];
+        for (let g = 0; g < ayGunSayisi; g++) {
+            if (cizelge[g].filter(n => n !== null).length > MIN_PERSONEL_PER_DAY) {
+                richDays.push(g);
+            }
+        }
+        shuffleArray(richDays); 
+
+        for (const targetGun of daysToFix) {
+            
+            let targetPos = -1;
+            if (cizelge[targetGun][0] === null) targetPos = 0;
+            else if (cizelge[targetGun].filter(n => n !== null).length < MIN_PERSONEL_PER_DAY) {
+                 if(cizelge[targetGun][2] === null) targetPos = 2;
+                 else if(cizelge[targetGun][1] === null) targetPos = 1; 
+            }
+            
+            if (targetPos === -1) continue; 
+
+            let swapDone = false;
+            
+            for (const sourceGun of richDays) {
+                 if (sourceGun === targetGun) continue; 
+
+                 for (const sourcePos of [3, 4]) { 
+                     const pName = cizelge[sourceGun][sourcePos];
+                     if (!pName) continue; 
+                     
+                     const pToMove = personelKopyasi.find(person => person.ad === pName);
+                     if (!pToMove) continue;
+
+                     // --- Tamir için Katı Kural Kontrolleri ---
+                     if (targetPos === 0 && !(pToMove.rutbe === 'SK' || pToMove.rutbe === 'K')) continue; 
+                     if (targetPos === 1 && !(pToMove.rutbe === 'K' || pToMove.rutbe === 'AK')) continue; 
+                     if (pToMove.rutbe === 'SK') {
+                         const sklerBugun = cizelge[targetGun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'SK');
+                         if (sklerBugun.length > 0) continue; 
+                     }
+                     // --- Bitiş: Katı Kural Kontrolleri ---
+
+                     atamayiGeriAl(pToMove, sourceGun, sourcePos, cizelge, atanacakGunlerListesi);
+            
+                     const checkMove = uygunlukKontrol_ZORUNLU(pToMove, targetGun, atanacakGunlerListesi);
+                     
+                     if (checkMove.uygun) {
+                         atamaYap_Simple(pToMove, targetGun, targetPos, cizelge, atanacakGunlerListesi); 
+                         repaired = true;
+                         swapDone = true;
+                         
+                         const sourceGunIndex = richDays.indexOf(sourceGun);
+                         if (cizelge[sourceGun].filter(n => n !== null).length <= MIN_PERSONEL_PER_DAY) {
+                             if (sourceGunIndex > -1) richDays.splice(sourceGunIndex, 1);
+                         }
+                         
+                         break; 
+                     } else {
+                         atamaYap_Simple(pToMove, sourceGun, sourcePos, cizelge, atanacakGunlerListesi); 
+                     }
+                 } 
+                 if (swapDone) break; 
+            } 
+        } 
+        
+        personelKopyasi.forEach(p => {
+            p.atananGunler = atanacakGunlerListesi.get(p.ad) || [];
+            p.kalanNobet = p.hedefNobet - p.atananGunler.length; 
+        });
+        
+        return { cizelge, finalPersonel: personelKopyasi, repaired };
+    }
+    
+    function forceFillKalanNobet(cizelge, ayGunSayisi, personelKopyasi, initialAtananGunlerListesi) {
+        let atamaYapildi = true;
+        const atanacakGunlerListesi = new Map(initialAtananGunlerListesi);
+        
+        while(atamaYapildi) {
+            atamaYapildi = false;
+            
+            const personelIhtiyacSira = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira.length === 0) break; 
+
+            const p = personelIhtiyacSira[0]; 
+
+            let gunDagitimSira = [];
+            for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira.push(g);
+            shuffleArray(gunDagitimSira);
+
+            for (const targetPos of [4, 3]) { 
+                for (const gun of gunDagitimSira) {
+                    
+                    if (targetPos === 4 && cizelge[gun][3] === null) continue;
+                    if (targetPos === 3 && cizelge[gun][2] === null) continue;
+
+                    if (cizelge[gun][targetPos] === null) {
+                        
+                        // Kural: 2. SK Yasağı
+                        if (p.rutbe === 'SK') {
+                            const sklerBugun = cizelge[gun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'SK');
+                            if (sklerBugun.length > 0) continue; 
+                        }
+                        
+                        const kontrol = uygunlukKontrol_ZORUNLU(p, gun, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Simple(p, gun, targetPos, cizelge, atanacakGunlerListesi); 
+                            atamaYapildi = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi) break; 
+            }
+            
+            if (!atamaYapildi) {
+                p.kalanNobet = 0; 
+                atamaYapildi = true; 
+            }
+        }
+        
+        personelKopyasi.forEach(p => {
+            p.atananGunler = atanacakGunlerListesi.get(p.ad) || [];
+            p.kalanNobet = p.hedefNobet - p.atananGunler.length; 
+        });
+
+        return { cizelge, finalPersonel: personelKopyasi };
+    }
+
+
+    // -------------------------------------------
+    // Optimizasyon ve Deneme Mantığı (Korundu)
+    // -------------------------------------------
+    
+    function optimizeCizelge() {
+        const ayGunSayisi = parseInt(document.getElementById('ayGunSayisi').value);
+        const DENEME_SAYISI = Math.min(1000, parseInt(document.getElementById('denemeSayisi').value));
+
+        if (isNaN(ayGunSayisi) || ayGunSayisi < 28 || ayGunSayisi > 31) {
+            alert("Lütfen ayın gün sayısı için 28-31 arası geçerli bir değer girin.");
+            return;
+        }
+
+        initializeGlobalConstraints();
+
+        let enIyiCezaPuani = Infinity; 
+        let enAzKalanNobet = Infinity;
+        let enAzMinPersonelIhlali = Infinity; 
+        let enIyiCizelge = null;
+        let enIyiPersonelKopyasi = null;
+        let basariliDenemeSayisi = 0; 
+        let sonPersonelKopyasi = null; 
+        
+        const initialPersonelCopy = JSON.parse(JSON.stringify(personel));
+
+        for (let i = 0; i < DENEME_SAYISI; i++) {
+            
+            const personelKopyasi = JSON.parse(JSON.stringify(initialPersonelCopy.map(p => ({
+                ...p, 
+                kalanNobet: p.hedefNobet, 
+            }))));
+            const atanacakGunlerListesi = new Map(personelKopyasi.map(p => [p.ad, []]));
+            
+            const currentConstraints = JSON.parse(JSON.stringify(globalConstraints));
+            currentConstraints.pairedDuties.forEach(p => p.currentCount = 0);
+
+            let genelIndexler = {}; 
+
+            const { cizelge, finalPersonel } = runNobetAtama(ayGunSayisi, personelKopyasi, atanacakGunlerListesi, genelIndexler, currentConstraints);
+            
+            finalPersonel.forEach(p => {
+                p.atananGunler = atanacakGunlerListesi.get(p.ad) || [];
+            });
+            
+            sonPersonelKopyasi = finalPersonel; 
+
+            const tumNobetlerTamamlandiVeyaEksikKaldi = finalPersonel.every(p => p.kalanNobet >= 0); 
+
+            if (tumNobetlerTamamlandiVeyaEksikKaldi) { 
+                basariliDenemeSayisi++;
+                
+                const currentCezaPuani = calculateSchedulePenalty(finalPersonel); 
+                const kalanNobetToplami = finalPersonel.reduce((sum, p) => sum + p.kalanNobet, 0); 
+                
+                let currentMinPersonelIhlali = 0;
+                cizelge.forEach(gunNobetleri => {
+                    if (gunNobetleri[0] === null) { 
+                        currentMinPersonelIhlali++;
+                    } else if (gunNobetleri.filter(n => n !== null).length < MIN_PERSONEL_PER_DAY) { 
+                        currentMinPersonelIhlali++;
+                    }
+                });
+
+                if (currentMinPersonelIhlali < enAzMinPersonelIhlali ||
+                    (currentMinPersonelIhlali === enAzMinPersonelIhlali && currentCezaPuani < enIyiCezaPuani) ||
+                    (currentMinPersonelIhlali === enAzMinPersonelIhlali && currentCezaPuani === enIyiCezaPuani && kalanNobetToplami < enAzKalanNobet) ) {
+                    
+                    enAzMinPersonelIhlali = currentMinPersonelIhlali;
+                    enIyiCezaPuani = currentCezaPuani;
+                    enAzKalanNobet = kalanNobetToplami;
+                    enIyiCizelge = cizelge;
+                    enIyiPersonelKopyasi = finalPersonel;
+                }
+            }
+        }
+        
+        if (enIyiCizelge) {
+            const atananGunlerMap_Repair = new Map(enIyiPersonelKopyasi.map(p => [p.ad, p.atananGunler || []]));
+            const { cizelge: repairedCizelge, finalPersonel: repairedPersonel } = repairCizelge(enIyiCizelge, ayGunSayisi, enIyiPersonelKopyasi, atananGunlerMap_Repair);
+            
+            enIyiCizelge = repairedCizelge;
+            enIyiPersonelKopyasi = repairedPersonel;
+
+            const atananGunlerMap_Final = new Map(enIyiPersonelKopyasi.map(p => [p.ad, p.atananGunler || []]));
+            const { cizelge: filledCizelge, finalPersonel: filledPersonel } = forceFillKalanNobet(
+                enIyiCizelge, 
+                ayGunSayisi, 
+                enIyiPersonelKopyasi, 
+                atananGunlerMap_Final
+            );
+
+            enIyiCizelge = filledCizelge;
+            enIyiPersonelKopyasi = filledPersonel;
+            
+            let finalViolationCount = 0;
+            enIyiCizelge.forEach(gunNobetleri => {
+                if (gunNobetleri[0] === null) { 
+                    finalViolationCount++;
+                } else if (gunNobetleri.filter(n => n !== null).length < MIN_PERSONEL_PER_DAY) { 
+                    finalViolationCount++;
+                }
+            });
+            enAzMinPersonelIhlali = finalViolationCount;
+            enIyiCezaPuani = calculateSchedulePenalty(enIyiPersonelKopyasi);
+
+            tabloyuGoster(enIyiCizelge, ayGunSayisi, enIyiPersonelKopyasi, DENEME_SAYISI, enIyiCezaPuani, basariliDenemeSayisi, enAzMinPersonelIhlali);
+        } else {
+            tabloyuGoster([], ayGunSayisi, sonPersonelKopyasi, DENEME_SAYISI, Infinity, basariliDenemeSayisi, ayGunSayisi); 
+            document.getElementById('cizelgeSonucu').insertAdjacentHTML('afterbegin', `<h2 style="color: red;">❌ Hata: ${DENEME_SAYISI} denemede de **hedefleri aşmayan** ve tüm katı kısıtlamalara uyan bir çizelge bulunamadı. Lütfen personel sayılarını/hedefleri kontrol edin (Örn: Hedefler çok yüksek olabilir).</h2>`);
+        }
+    }
+
+
+    /**
+     * (Korundu) Beraber Nöbet için Düzeltildi
+     */
+    function runNobetAtama(ayGunSayisi, personelKopyasi, atanacakGunlerListesi, genelIndexler, currentConstraints) {
+        
+        const cizelge = Array.from({ length: ayGunSayisi }, () => [null, null, null, null, null]);
+        
+        // --- FAZ 1: P0 (SK + K) ---
+        const p0_pool = personelKopyasi.filter(p => p.rutbe === 'SK' || p.rutbe === 'K');
+        let atamaYapildi_P0 = true;
+        while (atamaYapildi_P0) {
+            atamaYapildi_P0 = false;
+            const personelIhtiyacSira_P0 = p0_pool
+                .filter(p => p.kalanNobet > 0)
+                .sort((a, b) => b.kalanNobet - a.kalanNobet); 
+            if (personelIhtiyacSira_P0.length === 0) break; 
+
+            for (const p of personelIhtiyacSira_P0) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P0 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P0.push(g);
+                shuffleArray(gunDagitimSira_P0);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P0) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P0 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P0) {
+                    if (cizelge[gun][0] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 0, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P0 = true;
+                            break; 
+                        }
+                    }
+                } 
+                if (atamaYapildi_P0) break; 
+            } 
+            if (!atamaYapildi_P0) break; 
+        }
+        // --- FAZ 1 SONU ---
+
+        
+        // --- FAZ 2: P1 (K + AK) ---
+        const p1_pool = personelKopyasi.filter(p => p.rutbe === 'K' || p.rutbe === 'AK');
+        let atamaYapildi_P1 = true;
+        while (atamaYapildi_P1) {
+            atamaYapildi_P1 = false;
+            const personelIhtiyacSira_P1 = p1_pool
+                .filter(p => p.kalanNobet > 0)
+                .sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P1.length === 0) break; 
+
+            for (const p of personelIhtiyacSira_P1) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P1 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P1.push(g);
+                shuffleArray(gunDagitimSira_P1);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P1) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P1 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P1) {
+                    if (cizelge[gun][1] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 1, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P1 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P1) break;
+            } 
+            if (!atamaYapildi_P1) break;
+        }
+        // --- FAZ 2 SONU ---
+
+
+        // --- FAZ 3: P2 (Tüm Rütbeler) ---
+        let atamaYapildi_P2 = true;
+        while (atamaYapildi_P2) {
+            atamaYapildi_P2 = false;
+            const personelIhtiyacSira_P2 = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P2.length === 0) break; 
+
+            for (const p of personelIhtiyacSira_P2) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P2 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P2.push(g);
+                shuffleArray(gunDagitimSira_P2);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P2) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P2 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P2) {
+                    if (cizelge[gun][2] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 2, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P2 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P2) break;
+            } 
+            if (!atamaYapildi_P2) break;
+        }
+        // --- FAZ 3 SONU ---
+
+
+        // --- FAZ 4: P3 (Tüm Rütbeler) ---
+        let atamaYapildi_P3 = true;
+        while (atamaYapildi_P3) {
+            atamaYapildi_P3 = false;
+            const personelIhtiyacSira_P3 = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P3.length === 0) break;
+
+            for (const p of personelIhtiyacSira_P3) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P3 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P3.push(g);
+                shuffleArray(gunDagitimSira_P3);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P3) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P3 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P3) {
+                    if (cizelge[gun][2] !== null && cizelge[gun][3] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 3, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P3 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P3) break;
+            } 
+            if (!atamaYapildi_P3) break;
+        }
+        // --- FAZ 4 SONU ---
+        
+        // --- FAZ 5: P4 (Tüm Rütbeler) ---
+        let atamaYapildi_P4 = true;
+        while (atamaYapildi_P4) {
+            atamaYapildi_P4 = false;
+            const personelIhtiyacSira_P4 = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P4.length === 0) break;
+
+            for (const p of personelIhtiyacSira_P4) {
+                if (p.kalanNobet <= 0) continue;
+                
+                let gunDagitimSira_P4 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P4.push(g);
+                shuffleArray(gunDagitimSira_P4);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P4) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P4 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P4) {
+                    if (cizelge[gun][3] !== null && cizelge[gun][4] === null) {
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 4, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P4 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P4) break;
+            } 
+            if (!atamaYapildi_P4) break;
+        }
+        // --- FAZ 5 SONU ---
+
+        return { cizelge: cizelge, finalPersonel: personelKopyasi };
+    }
+
+
+    // -------------------------------------------
+    // Raporlama ve Kontrol Mekanizması (GÜNCELLENDİ)
+    // -------------------------------------------
+
+    // YENİ: GÜNCELLENMİŞ Excel'e Aktarma Fonksiyonu
+    function exportToExcel() {
+        // 1. Oluşturulan tabloyu ID'sine göre bul
+        const table = document.getElementById('nobetTablosu');
+        if (!table) {
+            alert("Aktarılacak bir çizelge tablosu bulunamadı. Lütfen önce çizelge oluşturun.");
+            return;
+        }
+
+        // 2. Seçilen Yıl ve Ay değerlerini al
+        const yil = document.getElementById('excelYil').value;
+        const aySelect = document.getElementById('excelAy');
+        const ay = aySelect.options[aySelect.selectedIndex].text; // "Ocak", "Şubat" vb.
+
+        // 3. Veriyi manuel olarak oluştur (Array of Arrays)
+        let data = [];
+        
+        // 4. Başlık Sırasını Oluştur (Yıl ve Ay'ı başa ekle)
+        const headers = ['Yıl', 'Ay', 'Gün', '1. Kişi', '2. Kişi', '3. Kişi', '4. Kişi', '5. Kişi'];
+        data.push(headers);
+
+        // 5. Tablo satırlarını (tbody > tr) dolaş
+        const rows = table.rows;
+        for (let i = 1; i < rows.length; i++) { // i=0 başlık satırıdır, atla
+            const row = rows[i];
+            
+            let rowData = [];
+            rowData.push(yil); // Yıl sütunu
+            rowData.push(ay);  // Ay sütunu
+            
+            // Kalan hücreleri (Gün, P1, P2...) ekle
+            for (let j = 0; j < row.cells.length; j++) {
+                rowData.push(row.cells[j].innerText);
+            }
+            
+            data.push(rowData);
+        }
+
+        // 6. SheetJS kullanarak veriyi çalışma sayfasına dönüştür
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Sütun genişliklerini ayarla (isteğe bağlı ama güzel görünür)
+        ws['!cols'] = [
+            { wch: 6 },  // Yıl
+            { wch: 10 }, // Ay
+            { wch: 5 },  // Gün
+            { wch: 15 }, // 1. Kişi
+            { wch: 15 }, // 2. Kişi
+            { wch: 15 }, // 3. Kişi
+            { wch: 15 }, // 4. Kişi
+            { wch: 15 }  // 5. Kişi
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'NobetCizelgesi');
+
+        // 7. Dosya adını Yıl ve Ay'a göre oluştur ve indir
+        const fileName = `nobet_cizelgesi_${yil}_${ay}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+    }
+
+
+    function getRutbeClass(ad, personelListesi) {
+        if (!personelListesi) return ''; 
+        const p = personelListesi.find(p => p.ad === ad);
+        return p ? p.rutbe.toLowerCase() : '';
+    }
+    
+    function getRutbePuan(ad, personelListesi) {
+        if (!personelListesi) return 99;
+        const p = personelListesi.find(p => p.ad === ad);
+        if (!p) return 99;
+        switch(p.rutbe) {
+            case 'SK': return 0;
+            case 'K': return 1;
+            case 'AK': return 2;
+            case 'C': return 3;
+            default: return 99;
+        }
+    }
+
+
+    /**
+     * GÜNCELLENDİ (Excel butonu eklendi)
+     */
+    function tabloyuGoster(cizelge, ayGunSayisi, atanmisPersonel, denemeSayisi, enIyiCezaPuani, basariliDenemeSayisi, minPersonelIhlaliSayisi) {
+        const sonucDiv = document.getElementById('cizelgeSonucu');
+        
+        let html = '<h2>Nöbet Çizelgesi</h2>';
+        
+        // --- Optimizasyon Özeti ---
+        const durumRengi = basariliDenemeSayisi > 0 ? '#e6f7ff' : '#ffe6e6';
+        const durumText = basariliDenemeSayisi > 0 ? 'EN İYİ ÇİZELGE SEÇİLDİ' : 'GEÇERLİ ÇİZELGE BULUNAMADI';
+        html += `<h3 style="background-color: ${durumRengi}; padding: 10px; border-radius: 4px;">
+            🎯 Optimizasyon Sonucu: ${denemeSayisi} Denemeden ${durumText}.
+        </h3>`;
+        html += `<p style="margin-left: 10px;">- Başarılı Deneme (Hedef Aşımı Olmayan, Ardışık İhlali Olmayan) Sayısı: ${basariliDenemeSayisi}</p>`;
+        
+        const toplamGunAsiriSayisi = calculateTotalGunAsiri(atanmisPersonel);
+        
+        html += `<p style="margin-left: 10px;">- En İyi Çizelge Puanı: <strong style="color: blue;">${enIyiCezaPuani === Infinity ? 'Hesaplanamadı' : enIyiCezaPuani}</strong> (Düşük = İyi. Kümelenme + Gün Aşırı cezası içerir.)</p>`;
+        html += `<p style="margin-left: 10px;">- Toplam Gün Aşırı Sayısı (Sadece Sayı): ${toplamGunAsiriSayisi}</p>`;
+        
+        let minPersonelRapor;
+        if (minPersonelIhlaliSayisi === 0) {
+            minPersonelRapor = `<span style="color: green; font-weight: bold;">✔️ Lider (P0) ve 3 Kişi Kuralı: BAŞARIYLA SAĞLANDI.</span>`;
+        } else {
+            minPersonelRapor = `<span style="color: red; font-weight: bold;">❌ LİDER (P0) veya 3 Kişi Kuralı İHLALİ: ${minPersonelIhlaliSayisi} günde eksiklik var!</span>`;
+        }
+        html += `<p style="margin-left: 10px;">- ${minPersonelRapor}</p>`;
+
+
+        // --- Çizelge Tablosu (id="nobetTablosu" eklendi) ---
+        html += '<table id="nobetTablosu"><thead><tr><th>Gün</th><th>1. Kişi</th><th>2. Kişi</th><th>3. Kişi</th><th>4. Kişi</th><th>5. Kişi</th></tr></thead><tbody>';
+
+        if (cizelge && cizelge.length > 0) {
+            for (let gun = 0; gun < ayGunSayisi; gun++) {
+                
+                const p0_bos = cizelge[gun][0] === null;
+                const nobetciSayisi = cizelge[gun].filter(n => n !== null).length;
+                let rowClass = '';
+                if (p0_bos || (nobetciSayisi < MIN_PERSONEL_PER_DAY && !p0_bos)) {
+                    rowClass = 'ihlal';
+                }
+
+                html += `<tr class="${rowClass}"><td>${gun + 1}</td>`;
+                
+                // Kıdem Sıralaması
+                let gunNobetleri = cizelge[gun];
+                let p_dolu = gunNobetleri.filter(ad => ad !== null);
+                p_dolu.sort((a, b) => getRutbePuan(a, atanmisPersonel) - getRutbePuan(b, atanmisPersonel));
+                const siraliGun = p_dolu;
+                while(siraliGun.length < 5) siraliGun.push(null);
+
+                siraliGun.forEach(ad => {
+                    const rutbeClass = ad ? getRutbeClass(ad, atanmisPersonel) : '';
+                    html += `<td class="${rutbeClass}">${ad || '-'}</td>`;
+                });
+                html += '</tr>';
+            }
+        }
+        html += '</tbody></table>';
+
+        // --- Butonlar (Excel butonu eklendi) ---
+        html += '<button onclick="optimizeCizelge()" style="background-color: #007bff; margin-top: 20px;">🚀 Tekrar Çizelge Oluştur (Optimize)</button>';
+        html += '<button onclick="exportToExcel()" style="background-color: #1a73e8; margin-top: 20px; margin-left: 10px;">⬇️ Excel\'e Aktar</button>';
+
+
+        let raporHtml = '<h2 style="margin-top: 20px;">📊 Detaylı Nöbet Raporu ve Kural Durumu</h2>';
+        let ihlalVar = minPersonelIhlaliSayisi > 0; 
+
+        // --- Bireysel İstatistikler ---
+        raporHtml += '<h3>👤 Bireysel İstatistikler ve Kural İhlalleri:</h3><ul>';
+        
+        if (atanmisPersonel && atanmisPersonel.length > 0) {
+            let toplamKalanNobet = 0;
+            
+            atanmisPersonel.forEach(p => {
+                 const tutulanNobet = p.hedefNobet - p.kalanNobet;
+                 const fark = tutulanNobet - p.hedefNobet;
+                 toplamKalanNobet += p.kalanNobet;
+                 
+                 let hedefDurum;
+                 if (fark > 0) {
+                     ihlalVar = true; 
+                     hedefDurum = `<strong style="color:red;">AŞIM: +${fark} Nöbet</strong>`;
+                 } else if (fark < 0) {
+                     ihlalVar = true; 
+                     hedefDurum = `<span style="color:orange;">Eksik: ${-fark} Nöbet</span>`;
+                 } else {
+                     hedefDurum = `<span style="color:green;">TAMAM</span>`;
+                 }
+                 
+                 raporHtml += `<li><strong>${p.ad} (${p.rutbe}):</strong> Hedef: ${p.hedefNobet}, Tutulan: ${tutulanNobet}, Durum: ${hedefDurum}`;
+                 
+                 const nobetler = (p.atananGunler || []).sort((a, b) => a - b);
+                 let ardArdaIhlal = [];
+                 let gunAsiriSayaci = 0;
+                 
+                 for(let i = 0; i < nobetler.length - 1; i++) {
+                     const farkGun = nobetler[i + 1] - nobetler[i];
+                     if (farkGun === 1) ardArdaIhlal.push(`${nobetler[i] + 1}. ve ${nobetler[i + 1] + 1}. günler`);
+                     if (farkGun === 2) gunAsiriSayaci++;
+                 }
+
+                 if (ardArdaIhlal.length > 0) {
+                     ihlalVar = true;
+                     raporHtml += `<br><span style="color: red; margin-left: 20px;">❌ **Ard Arda Nöbet:** Tespit Edildi.</span>`;
+                 } else {
+                     raporHtml += `<br><span style="color: green; margin-left: 20px;">✔️ **Ard Arda Nöbet:** Tespit Edilmedi.</span>`;
+                 }
+
+                 let gaRaporMetni = `⚠️ **Gün Aşırı Nöbet:** ${gunAsiriSayaci} kez`;
+                 if (p.gunAsiriYasak && gunAsiriSayaci > 0) {
+                     ihlalVar = true;
+                     gaRaporMetni = `<span style="color: red;">❌ ${gaRaporMetni} (KATI YASAK İHLALİ)</span>`;
+                 } else if (gunAsiriSayaci > MAX_GUN_ASIRI) {
+                     ihlalVar = true;
+                     gaRaporMetni = `<span style="color: red;">❌ ${gaRaporMetni} (MAX ${MAX_GUN_ASIRI} SINIRI İHLALİ)</span>`;
+                 } else if (gunAsiriSayaci > 0 && !p.gunAsiriYasak) {
+                     gaRaporMetni = `<span style="color: orange;">${gaRaporMetni} (İzin Verilen Limit: ${gunAsiriSayaci}/${MAX_GUN_ASIRI})</span>`;
+                 } else {
+                     gaRaporMetni = `<span style="color: green;">✔️ **Gün Aşırı Nöbet:** Tespit Edilmedi.</span>`;
+                 }
+                 raporHtml += `<br><span style="margin-left: 20px;">${gaRaporMetni}</span>`;
+
+                 raporHtml += '</li>';
+            });
+            
+            if (toplamKalanNobet > 0) {
+                ihlalVar = true;
+                raporHtml += `<li style="color: red; font-weight: bold; margin-top: 10px;">❌ KOTA İHLALİ: ${toplamKalanNobet} adet nöbet, katı kurallar (İzin/Ardışık/GA-Yasak) nedeniyle atanamadı!</li>`;
+            }
+        }
+        raporHtml += '</ul>'; 
+
+
+        // --- (Korundu) Global Kısıtlama Raporu ---
+        raporHtml += '<h3 style="margin-top: 20px;">🤝 Global Kısıtlamalar Raporu</h3><ul>';
+
+        if (globalConstraints.pairedDuties.length > 0) {
+            globalConstraints.pairedDuties.forEach(pair => {
+                let actualCount = 0;
+                if (cizelge && cizelge.length > 0) {
+                    for (let gun = 0; gun < ayGunSayisi; gun++) {
+                        const dayRoster = cizelge[gun];
+                        if (dayRoster.includes(pair.personA) && dayRoster.includes(pair.personB)) {
+                            actualCount++;
+                        }
+                    }
+                }
+                
+                let pairStatus;
+                if (actualCount >= pair.requiredCount) {
+                    pairStatus = `<span style="color:green;">BAŞARILI</span> (Hedef: ${pair.requiredCount}, Atanan: ${actualCount})`;
+                } else {
+                    pairStatus = `<span style="color:orange;">EKSİK</span> (Hedef: ${pair.requiredCount}, Atanan: ${actualCount})`;
+                    ihlalVar = true; 
+                }
+                raporHtml += `<li><strong>Beraber Nöbet (${pair.personA} & ${pair.personB}):</strong> ${pairStatus}</li>`;
+            });
+        } else {
+            raporHtml += '<li>Beraber nöbet kısıtlaması girilmedi.</li>';
+        }
+
+        if (globalConstraints.mutuallyExclusive.length > 0) {
+            globalConstraints.mutuallyExclusive.forEach(pair => {
+                let violationDays = [];
+                if (cizelge && cizelge.length > 0) {
+                    for (let gun = 0; gun < ayGunSayisi; gun++) {
+                        const dayRoster = cizelge[gun];
+                        if (dayRoster.includes(pair[0]) && dayRoster.includes(pair[1])) {
+                            violationDays.push(gun + 1);
+                        }
+                    }
+                }
+                
+                let exclusiveStatus;
+                if (violationDays.length === 0) {
+                    exclusiveStatus = `<span style="color:green;">BAŞARILI</span> (Aynı gün yazılmadılar)`;
+                } else {
+                    exclusiveStatus = `<span style="color:red;">İHLAL!</span> (Gün: ${violationDays.join(', ')})`;
+                    ihlalVar = true;
+                }
+                raporHtml += `<li><strong>Ayrı Nöbet (${pair[0]} & ${pair[1]}):</strong> ${exclusiveStatus}</li>`;
+            });
+        } else {
+            raporHtml += '<li>Ayrı nöbet kısıtlaması girilmedi.</li>';
+        }
+        raporHtml += '</ul>';
+        // --- BİTİŞ: Global Kısıtlama Raporu ---
+
+
+        // --- Genel Sonuç ---
+        if (!ihlalVar) {
+            raporHtml += '<h3 style="margin-top: 20px; color: green; border-top: 1px dashed #ccc; padding-top: 10px;">✅ TEBRİKLER: Tüm Hedefler ve Kısıtlamalar Başarıyla Sağlandı.</h3>';
+        } else {
+            raporHtml += '<h3 style="margin-top: 20px; color: red; border-top: 1px dashed #ccc; padding-top: 10px;">⚠️ UYARI: Yukarıdaki Raporlarda Belirtilen İhlaller Tespit Edilmiştir.</h3>';
+        }
+        
+        sonucDiv.innerHTML = html + raporHtml;
+    }
+    
+</script>
+</body>
+</html>
+```Harika fikir. Önceki kodumuzun tüm özelliklerini (JSON, P0/P1 havuzları, beraber nöbet, kıdem sıralaması vb.) bozmadan, tam olarak istediğiniz Yıl ve Ay seçme özelliğini ekledim.
+
+**Yaptığım Değişiklikler:**
+
+1.  **Arayüze (HTML) Eklendi:** "Çizelge Oluştur" bölümüne, içinde bulunulan yılı ve ayı otomatik seçen "Excel için Yıl" ve "Excel için Ay" seçme kutuları ekledim.
+2.  **`exportToExcel` Fonksiyonu (Güncellendi):** Bu fonksiyonu, seçtiğiniz Yıl ve Ay'ı alacak şekilde yeniden yazdım. Artık tabloyu klonlamak yerine veriyi manuel olarak oluşturuyor.
+3.  **Excel Çıktısı (Güncellendi):** Artık Excel'e aktardığınızda, tablo verisinin solunda "Yıl" ve "Ay" adında iki yeni sütun olacak ve bu sütunlar seçtiğiniz değerlerle otomatik olarak dolacak.
+4.  **Dosya Adı:** İndirilen dosyanın adı artık `nobet_cizelgesi_2025_Kasım.xlsx` gibi seçtiğiniz tarihi içerecek.
+
+İşte tüm bu güncellemeleri içeren tam ve son kod:
+
+```html
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gelişmiş Nöbet Çizelgesi Planlayıcısı</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; line-height: 1.6; padding: 20px; background-color: #f4f4f9; }
+        .container { max-width: 1200px; margin: auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        h1 { color: #333; border-bottom: 2px solid #ccc; padding-bottom: 10px; }
+        .input-group { margin-bottom: 15px; padding: 10px; border: 1px solid #ddd; border-radius: 4px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="number"], textarea, select { padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; }
+        input:not([style*="width"]):not([type="checkbox"]) { width: 100%; }
+        button { padding: 10px 15px; background-color: #5cb85c; color: white; border: none; border-radius: 4px; cursor: pointer; margin-right: 10px; }
+        button:hover { background-color: #4cae4c; }
+        
+        #personelListesi { border-top: 1px solid #ccc; padding-top: 10px; }
+        .personel-item { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            padding: 8px 0; 
+            border-bottom: 1px dashed #eee; 
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        .personel-item > span { 
+            flex-basis: 150px; 
+            font-weight: bold;
+        }
+        .personel-item label { 
+            display: inline-block; 
+            margin-right: 5px; 
+            font-weight: normal; 
+            font-size: 0.9em;
+        }
+        .personel-item input, .personel-item select { margin-bottom: 0; padding: 5px; }
+        .personel-item select { width: 60px; }
+
+
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 0.9em; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        /* Rütbe Sınıfları */
+        .sk { background-color: #ffe0b2; } 
+        .k { background-color: #c8e6c9; } 
+        .ak { background-color: #bbdefb; } 
+        .c { background-color: #f8bbd0; } 
+        .ihlal { background-color: #ffcccc; font-weight: bold; } /* 3 Kişi altı olan günler için */
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📅 Gelişmiş Nöbet Çizelgesi Planlayıcısı</h1>
+    
+    <div class="input-group">
+        <h2>🧑 Yeni Personel Ekle</h2>
+        <label for="ad">Ad Soyad:</label>
+        <input type="text" id="ad" placeholder="Örn: Ali Yılmaz">
+        
+        <div style="display: flex; gap: 15px; align-items: flex-end;">
+            <div style="flex-grow: 1;">
+                <label for="rutbe">Rütbe:</label>
+                <select id="rutbe" style="width: 100%;">
+                    <option value="SK">Süper Kıdemli (SK)</option>
+                    <option value="K">Kıdemli (K)</option>
+                    <option value="AK">Ara Kıdemli (AK)</option>
+                    <option value="C">Çömez (Ç)</option>
+                </select>
+            </div>
+            <div style="flex-grow: 1;">
+                <label for="nobetSayisi">Hedef Nöbet Sayısı:</label>
+                <input type="number" id="nobetSayisi" value="10" min="1" style="width: 100%;">
+            </div>
+        </div>
+        
+        <label for="izinGunleri">İzin Günleri (Virgülle Ayırın - Ayın Günleri 1-31):</label>
+        <input type="text" id="izinGunleri" placeholder="Örn: 5, 12, 23">
+        
+        <label style="display: flex; align-items: center; margin-bottom: 10px;">
+            <input type="checkbox" id="gunAsiriYasak" style="width: auto; margin-right: 5px;"> 
+            Bu Kişiye Asla Gün Aşırı Yazma (Katı Kural)
+        </label>
+        
+        <button onclick="personelEkle()">➕ Personel Ekle</button>
+    </div>
+
+    <div class="input-group">
+        <h2>📝 Personel Listesi ve Düzenleme</h2>
+        <div id="personelListesi">
+            </div>
+        <div style="margin-top: 15px;">
+            <button onclick="exportJSON()">⬇️ JSON İndir</button>
+            <button onclick="importJSON()">⬆️ JSON Yükle</button>
+            <input type="file" id="jsonInput" style="display: none;" onchange="handleFileSelect(event)">
+        </div>
+    </div>
+    
+    <div class="input-group">
+        <h2>🤝 Global Kısıtlamalar</h2>
+        <label>1. Belirlenen Sayı Kadar Beraber Yazılacak İkili (Ad A, Ad B, Sayı - Virgülle Ayırın. Örn: Ali, Betül, 5):</label>
+        <input type="text" id="pairedDutiesInput" placeholder="Örn: Süper Ali, Kıdemli Betül, 5">
+        
+        <label>2. Asla Aynı Nöbette Olmayacak İkililer (Ad A, Ad B - Virgülle Ayırın. Örn: Cem, Derya):</label>
+        <input type="text" id="mutuallyExclusiveInput" placeholder="Örn: Ara Cem, Çömez Derya">
+    </div>
+
+
+    <div class="input-group">
+        <h2>🗓️ Çizelge Oluştur</h2>
+        
+        <div style="display: flex; gap: 15px; margin-bottom: 10px;">
+            <div style="flex-grow: 1;">
+                <label for="excelYil">Excel için Yıl:</label>
+                <select id="excelYil" style="width: 100%;"></select>
+            </div>
+            <div style="flex-grow: 1;">
+                <label for="excelAy">Excel için Ay:</label>
+                <select id="excelAy" style="width: 100%;"></select>
+            </div>
+        </div>
+        <label for="ayGunSayisi">Ayın Gün Sayısı:</label>
+        <input type="number" id="ayGunSayisi" value="30" min="28" max="31" style="width: 100px;">
+        <label for="denemeSayisi">Deneme Sayısı (Max 1000):</label>
+        <input type="number" id="denemeSayisi" value="1000" min="1" max="1000" style="width: 100px;">
+        <button onclick="optimizeCizelge()">🚀 Çizelgeyi Başlat (Optimize)</button>
+    </div>
+
+    <div id="cizelgeSonucu">
+        </div>
+</div>
+
+<script>
+    let personel = [];
+    const RUTBE_SIRASI = ["SK", "K", "AK", "C"];
+    const MAX_GUN_ASIRI = 2; 
+    const MIN_PERSONEL_PER_DAY = 3; 
+    
+    let globalConstraints = {
+        pairedDuties: [],
+        mutuallyExclusive: []
+    };
+    
+    const RUTBE_OPTIONS = `
+        <option value="SK">SK</option>
+        <option value="K">K</option>
+        <option value="AK">AK</option>
+        <option value="C">Ç</option>
+    `;
+
+    // Varsayılan Test Verisi
+    personel.push({ ad: "hh", rutbe: "SK", hedefNobet: 7, kalanNobet: 7, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "abda", rutbe: "SK", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false }); 
+    personel.push({ ad: "ysk", rutbe: "K", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "eren", rutbe: "K", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "cans", rutbe: "K", hedefNobet: 8, kalanNobet: 8, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "ff", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "dt", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "aa", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "gg", rutbe: "AK", hedefNobet: 9, kalanNobet: 9, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "üm", rutbe: "C", hedefNobet: 10, kalanNobet: 10, izinler: [], gunAsiriYasak: false });
+    personel.push({ ad: "abdd", rutbe: "C", hedefNobet: 10, kalanNobet: 10, izinler: [], gunAsiriYasak: false });
+
+    guncelListeyiGoster();
+
+    // YENİ: Yıl ve Ay seçicilerini doldur
+    function setupTarihSeciciler() {
+        const yilSelect = document.getElementById('excelYil');
+        const aySelect = document.getElementById('excelAy');
+        
+        const now = new Date();
+        const currentYear = now.getFullYear();
+        const currentMonth = now.getMonth(); // 0-11
+        
+        // Yılları doldur (Geçmiş 2 yıl + gelecek 5 yıl)
+        for (let i = currentYear - 2; i <= currentYear + 5; i++) {
+            const option = document.createElement('option');
+            option.value = i;
+            option.text = i;
+            if (i === currentYear) {
+                option.selected = true;
+            }
+            yilSelect.appendChild(option);
+        }
+        
+        // Ayları doldur
+        const aylar = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
+        aylar.forEach((ay, index) => {
+            const option = document.createElement('option');
+            option.value = index; // 0-11
+            option.text = ay;
+            if (index === currentMonth) {
+                option.selected = true;
+            }
+            aySelect.appendChild(option);
+        });
+    }
+    setupTarihSeciciler(); // Sayfa yüklendiğinde tarihleri ayarla
+
+
+    // -------------------------------------------
+    // Personel Yönetimi ve JSON (Korundu)
+    // -------------------------------------------
+
+    function personelEkle() {
+        const ad = document.getElementById('ad').value.trim();
+        const rutbe = document.getElementById('rutbe').value;
+        const nobetSayisi = parseInt(document.getElementById('nobetSayisi').value);
+        const izinlerStr = document.getElementById('izinGunleri').value.trim();
+        const gunAsiriYasak = document.getElementById('gunAsiriYasak').checked;
+
+        const izinler = izinlerStr.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n) && n > 0 && n <= 31);
+
+        if (!ad || isNaN(nobetSayisi) || nobetSayisi <= 0) {
+            alert("Lütfen geçerli bir Ad ve Hedef Nöbet Sayısı giriniz.");
+            return;
+        }
+        if (personel.some(p => p.ad === ad)) {
+            alert("Bu isimde bir personel zaten mevcut.");
+            return;
+        }
+
+        personel.push({
+            ad: ad,
+            rutbe: rutbe,
+            hedefNobet: nobetSayisi,
+            kalanNobet: nobetSayisi, 
+            izinler: izinler,
+            gunAsiriYasak: gunAsiriYasak
+        });
+
+        guncelListeyiGoster();
+        document.getElementById('ad').value = '';
+        document.getElementById('nobetSayisi').value = '10';
+        document.getElementById('izinGunleri').value = '';
+        document.getElementById('gunAsiriYasak').checked = false;
+    }
+    
+    function guncelListeyiGoster() {
+        const listeDiv = document.getElementById('personelListesi');
+        listeDiv.innerHTML = '';
+
+        personel.forEach((p, index) => {
+            const div = document.createElement('div');
+            div.className = 'personel-item';
+            
+            let selectOptions = RUTBE_OPTIONS.replace(`value="${p.rutbe}"`, `value="${p.rutbe}" selected`);
+
+            div.innerHTML = `
+                <label>Ad: <input type="text" id="ad-${index}" value="${p.ad}" style="width: 100px;"></label>
+                <label>Rütbe: <select id="rutbe-${index}" style="width: 60px;">${selectOptions}</select></label>
+                <label>Hedef: <input type="number" id="nobet-${index}" value="${p.hedefNobet}" min="1" style="width: 45px; text-align: center;"></label>
+                <label>İzinler: <input type="text" id="izin-${index}" value="${p.izinler.join(', ')}" style="width: 80px;" placeholder="Örn: 5, 12"></label>
+                <label title="Katı Gün Aşırı Yasağı">G.A. Yasak: <input type="checkbox" id="yasak-${index}" ${p.gunAsiriYasak ? 'checked' : ''}></label>
+                <button onclick="personelGuncelle(${index})" style="background-color: #007bff; margin-left: 10px;">Güncelle</button>
+                <button onclick="personelSil(${index})" style="background-color: #f0ad4e;">Sil</button>
+            `;
+            listeDiv.appendChild(div);
+        });
+    }
+
+    function personelGuncelle(index) {
+        const yeniAd = document.getElementById(`ad-${index}`).value.trim();
+        const yeniRutbe = document.getElementById(`rutbe-${index}`).value;
+        const yeniNobet = parseInt(document.getElementById(`nobet-${index}`).value);
+        const yeniIzinlerStr = document.getElementById(`izin-${index}`).value.trim();
+        const yeniGunAsiriYasak = document.getElementById(`yasak-${index}`).checked;
+
+        const yeniIzinler = yeniIzinlerStr.split(',').map(n => parseInt(n.trim())).filter(n => !isNaN(n) && n > 0 && n <= 31);
+
+        if (isNaN(yeniNobet) || yeniNobet <= 0 || !yeniAd) {
+            alert("Lütfen geçerli bir Ad, Rütbe ve Hedef Nöbet sayısı girin.");
+            guncelListeyiGoster(); 
+            return;
+        }
+        
+        if (personel.some((p, i) => i !== index && p.ad === yeniAd)) {
+            alert("Bu isimde başka bir personel zaten mevcut.");
+            guncelListeyiGoster(); 
+            return;
+        }
+
+        personel[index].ad = yeniAd;
+        personel[index].rutbe = yeniRutbe;
+        personel[index].hedefNobet = yeniNobet;
+        personel[index].kalanNobet = yeniNobet; 
+        personel[index].izinler = yeniIzinler;
+        personel[index].gunAsiriYasak = yeniGunAsiriYasak;
+
+        guncelListeyiGoster(); 
+        alert(`${personel[index].ad} bilgileri güncellendi. Çizelgeyi yeniden oluşturmanız gerekmektedir.`);
+    }
+    
+    function personelSil(index) {
+        if (confirm(`${personel[index].ad} kişisini silmek istediğinizden emin misiniz?`)) {
+            personel.splice(index, 1);
+            guncelListeyiGoster();
+        }
+    }
+
+    // --- (Korundu) JSON FONKSİYONLARI ---
+    function exportJSON() {
+        const exportData = personel.map(p => {
+            const { kalanNobet, ...rest } = p;
+            return rest;
+        });
+        const dataStr = JSON.stringify(exportData, null, 2);
+        const blob = new Blob([dataStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'nobet_personel_listesi.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    }
+
+    function importJSON() {
+        document.getElementById('jsonInput').click();
+    }
+
+    function handleFileSelect(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const importedData = JSON.parse(e.target.result);
+                
+                personel = importedData.map(p => ({
+                    gunAsiriYasak: p.gunAsiriYasak || false, 
+                    ...p, 
+                    kalanNobet: p.hedefNobet 
+                }));
+                
+                guncelListeyiGoster();
+                alert("Personel listesi başarıyla yüklendi.");
+            } catch (error) {
+                alert("Dosya okuma hatası veya geçersiz JSON formatı.");
+                console.error(error);
+            }
+        };
+        reader.readAsText(file);
+    }
+    // --- BİTİŞ: JSON FONKSİYONLARI ---
+
+
+    function initializeGlobalConstraints() {
+        globalConstraints.pairedDuties = [];
+        globalConstraints.mutuallyExclusive = [];
+
+        const pairedInput = document.getElementById('pairedDutiesInput').value.trim();
+        if (pairedInput) {
+            const parts = pairedInput.split(',').map(p => p.trim());
+            if (parts.length === 3) {
+                globalConstraints.pairedDuties.push({
+                    personA: parts[0],
+                    personB: parts[1],
+                    requiredCount: parseInt(parts[2]),
+                    currentCount: 0 
+                });
+            } else {
+                alert("Beraber yazılacak ikili formatı hatalı (Ad A, Ad B, Sayı).");
+            }
+        }
+        
+        const exclusiveInput = document.getElementById('mutuallyExclusiveInput').value.trim();
+        if (exclusiveInput) {
+            const parts = exclusiveInput.split(',').map(p => p.trim());
+            if (parts.length === 2) {
+                globalConstraints.mutuallyExclusive.push([parts[0], parts[1]]);
+            } else {
+                alert("Asla aynı nöbette olmayacak ikili formatı hatalı (Ad A, Ad B).");
+            }
+        }
+    }
+
+
+    // -------------------------------------------
+    // Kural Kontrol ve Puanlama Fonksiyonları
+    // -------------------------------------------
+
+    function calculateTotalGunAsiri(atanmisPersonel) {
+        let totalGunAsiri = 0;
+        if (!atanmisPersonel) return 0; 
+        
+        atanmisPersonel.forEach(p => {
+             const nobetler = (p.atananGunler || []).sort((a, b) => a - b);
+             for(let i = 0; i < nobetler.length - 1; i++) {
+                 if (nobetler[i + 1] - nobetler[i] === 2) {
+                     totalGunAsiri++;
+                 }
+             }
+        });
+        return totalGunAsiri;
+    }
+
+    function calculateSchedulePenalty(atanmisPersonel) {
+        let totalPenalty = 0;
+        if (!atanmisPersonel) return Infinity; 
+
+        atanmisPersonel.forEach(p => {
+             const nobetler = (p.atananGunler || []).sort((a, b) => a - b);
+             let gunAsiriSayaci = 0;
+             let lastGunAsiriDay = -10; 
+
+             for(let i = 0; i < nobetler.length - 1; i++) {
+                 if (nobetler[i + 1] - nobetler[i] === 2) {
+                     gunAsiriSayaci++;
+                     totalPenalty += 10;
+                     if (nobetler[i] - lastGunAsiriDay === 2) {
+                         totalPenalty += 50; 
+                     }
+                     lastGunAsiriDay = nobetler[i];
+                 }
+             }
+
+             if (p.gunAsiriYasak && gunAsiriSayaci > 0) {
+                 totalPenalty += 10000;
+             }
+             if (!p.gunAsiriYasak && gunAsiriSayaci > MAX_GUN_ASIRI) {
+                 totalPenalty += (gunAsiriSayaci - MAX_GUN_ASIRI) * 1000;
+             }
+        });
+        return totalPenalty;
+    }
+
+    function calculateGunAsiri(gun, mevcutAtanmisGunler) {
+        let nobetler = [...mevcutAtanmisGunler];
+        if (!nobetler.includes(gun)) {
+            nobetler.push(gun);
+        }
+        nobetler.sort((a, b) => a - b);
+        let gunAsiriSayaci = 0;
+        for (let i = 0; i < nobetler.length - 1; i++) {
+            if (nobetler[i + 1] - nobetler[i] === 2) {
+                gunAsiriSayaci++;
+            }
+        }
+        return gunAsiriSayaci;
+    }
+
+    function uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi) {
+        const ad = p.ad;
+
+        // Kural 1: İzin/Çakışma
+        if (p.izinler.includes(gun + 1)) return { uygun: false, neden: "İzin Günü", gunAsiriSayisi: 0 };
+        const mevcutNobetler = atanacakGunlerListesi.get(ad) || [];
+        if (mevcutNobetler.includes(gun)) return { uygun: false, neden: "Aynı gün zaten atanmış", gunAsiriSayisi: 0 };
+        
+        // Kural 2: Ardışık Gün
+        if (mevcutNobetler.includes(gun - 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Önceki Gün)", gunAsiriSayisi: 0 };
+        if (mevcutNobetler.includes(gun + 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Sonraki Gün)", gunAsiriSayisi: 0 };
+
+        // Kural 3: Gün Aşırı
+        const gunAsiriSayaci = calculateGunAsiri(gun, mevcutNobetler);
+        if (p.gunAsiriYasak && gunAsiriSayaci > 0) return { uygun: false, neden: "Katı Gün Aşırı Yasağı", gunAsiriSayisi: gunAsiriSayaci };
+        if (gunAsiriSayaci > MAX_GUN_ASIRI && !p.gunAsiriYasak) return { uygun: false, neden: `Max ${MAX_GUN_ASIRI} Gün Aşırı Yasağı Aşıldı`, gunAsiriSayisi: gunAsiriSayaci };
+        
+        // Kural 5: Max 1 Çömez
+        if (p.rutbe === 'C') {
+            const comelzlerBugun = cizelge[gun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'C');
+            if (comelzlerBugun.length >= 1) return { uygun: false, neden: "Çömez Beraber Yazma Kısıtlaması", gunAsiriSayisi: 0 };
+        }
+        
+        // Kural 6: Mutually Exclusive (Asla Beraber Yazma)
+        const bugunAtananlar = cizelge[gun].filter(personelAd => personelAd !== null);
+        for (const exPair of globalConstraints.mutuallyExclusive) { 
+            const isPart = exPair.includes(ad);
+            if (isPart) {
+                const otherPerson = exPair.find(name => name !== ad);
+                if (bugunAtananlar.includes(otherPerson)) {
+                     return { uygun: false, neden: `Mutually Exclusive with ${otherPerson}`, gunAsiriSayisi: 0 };
+                }
+            }
+        }
+        
+        // Kural 7: Max 1 SK
+        if (p.rutbe === 'SK') {
+            const sklerBugun = cizelge[gun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'SK');
+            if (sklerBugun.length > 0) return { uygun: false, neden: "Aynı gün 2. SK Yasağı", gunAsiriSayisi: 0 };
+        }
+
+        return { uygun: true, neden: "Uygun", gunAsiriSayisi: gunAsiriSayaci };
+    }
+    
+    function uygunlukKontrol_ZORUNLU(p, gun, atanacakGunlerListesi) {
+        const ad = p.ad;
+        
+        if (p.izinler.includes(gun + 1)) return { uygun: false, neden: "İzin Günü" };
+        const mevcutNobetler = atanacakGunlerListesi.get(ad) || [];
+        if (mevcutNobetler.includes(gun)) return { uygun: false, neden: "Aynı gün zaten atanmış"};
+        if (mevcutNobetler.includes(gun - 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Önceki Gün)"};
+        if (mevcutNobetler.includes(gun + 1)) return { uygun: false, neden: "Ardışık Gün Yasağı (Sonraki Gün)"};
+        if (p.gunAsiriYasak) {
+            const gunAsiriSayaci = calculateGunAsiri(gun, mevcutNobetler);
+            if (gunAsiriSayaci > 0) {
+                 return { uygun: false, neden: "Katı Gün Aşırı Yasağı" };
+            }
+        }
+        return { uygun: true, neden: "Tamir için Uygun" };
+    }
+    
+    
+    // --- (Korundu) ATAMA FONKSİYONLARI ---
+    function atamaYap_Simple(p, gun, pozisyon, cizelge, atanacakGunlerListesi) {
+        cizelge[gun][pozisyon] = p.ad;
+        p.kalanNobet--;
+        const gunler = atanacakGunlerListesi.get(p.ad) || [];
+        gunler.push(gun);
+        gunler.sort((a, b) => a - b);
+        atanacakGunlerListesi.set(p.ad, gunler);
+    }
+
+    function atamaYap_Pool(p, gun, pozisyon, cizelge, atanacakGunlerListesi, currentConstraints) {
+        atamaYap_Simple(p, gun, pozisyon, cizelge, atanacakGunlerListesi);
+
+        for (const pair of currentConstraints.pairedDuties) {
+            if (pair.currentCount >= pair.requiredCount) continue; 
+            let partnerName = null;
+            if (p.ad === pair.personA) partnerName = pair.personB;
+            else if (p.ad === pair.personB) partnerName = pair.personA;
+            else continue; 
+            const partnersOnDay = cizelge[gun].includes(partnerName);
+            if (partnersOnDay) {
+                pair.currentCount++;
+                break; 
+            }
+        }
+    }
+
+    function atamayiGeriAl(p, gun, pozisyon, cizelge, atanacakGunlerListesi) {
+        cizelge[gun][pozisyon] = null;
+        p.kalanNobet++;
+        let gunler = atanacakGunlerListesi.get(p.ad) || [];
+        gunler = gunler.filter(g => g !== gun);
+        atanacakGunlerListesi.set(p.ad, gunler);
+    }
+    
+    function shuffleArray(array) {
+        for (let i = array.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [array[i], array[j]] = [array[j], array[i]];
+        }
+    }
+
+
+    // -------------------------------------------
+    // "Akıllı Tamir" ve "Zorla Doldurma" Fonksiyonları
+    // -------------------------------------------
+    
+    function repairCizelge(cizelge, ayGunSayisi, personelKopyasi, initialAtananGunlerListesi) {
+        let repaired = false;
+        const atanacakGunlerListesi = new Map(initialAtananGunlerListesi);
+
+        let daysToFix = [];
+        for (let gun = 0; gun < ayGunSayisi; gun++) {
+            if (cizelge[gun][0] === null || (cizelge[gun][0] !== null && cizelge[gun].filter(n => n !== null).length < MIN_PERSONEL_PER_DAY)) {
+                 daysToFix.push(gun);
+            }
+        }
+        
+        if (daysToFix.length === 0) return {cizelge, finalPersonel: personelKopyasi, repaired: false}; 
+
+        let richDays = [];
+        for (let g = 0; g < ayGunSayisi; g++) {
+            if (cizelge[g].filter(n => n !== null).length > MIN_PERSONEL_PER_DAY) {
+                richDays.push(g);
+            }
+        }
+        shuffleArray(richDays); 
+
+        for (const targetGun of daysToFix) {
+            
+            let targetPos = -1;
+            if (cizelge[targetGun][0] === null) targetPos = 0;
+            else if (cizelge[targetGun].filter(n => n !== null).length < MIN_PERSONEL_PER_DAY) {
+                 if(cizelge[targetGun][2] === null) targetPos = 2;
+                 else if(cizelge[targetGun][1] === null) targetPos = 1; 
+            }
+            
+            if (targetPos === -1) continue; 
+
+            let swapDone = false;
+            
+            for (const sourceGun of richDays) {
+                 if (sourceGun === targetGun) continue; 
+
+                 for (const sourcePos of [3, 4]) { 
+                     const pName = cizelge[sourceGun][sourcePos];
+                     if (!pName) continue; 
+                     
+                     const pToMove = personelKopyasi.find(person => person.ad === pName);
+                     if (!pToMove) continue;
+
+                     // --- Tamir için Katı Kural Kontrolleri ---
+                     if (targetPos === 0 && !(pToMove.rutbe === 'SK' || pToMove.rutbe === 'K')) continue; 
+                     if (targetPos === 1 && !(pToMove.rutbe === 'K' || pToMove.rutbe === 'AK')) continue; 
+                     if (pToMove.rutbe === 'SK') {
+                         const sklerBugun = cizelge[targetGun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'SK');
+                         if (sklerBugun.length > 0) continue; 
+                     }
+                     // --- Bitiş: Katı Kural Kontrolleri ---
+
+                     atamayiGeriAl(pToMove, sourceGun, sourcePos, cizelge, atanacakGunlerListesi);
+            
+                     const checkMove = uygunlukKontrol_ZORUNLU(pToMove, targetGun, atanacakGunlerListesi);
+                     
+                     if (checkMove.uygun) {
+                         atamaYap_Simple(pToMove, targetGun, targetPos, cizelge, atanacakGunlerListesi); 
+                         repaired = true;
+                         swapDone = true;
+                         
+                         const sourceGunIndex = richDays.indexOf(sourceGun);
+                         if (cizelge[sourceGun].filter(n => n !== null).length <= MIN_PERSONEL_PER_DAY) {
+                             if (sourceGunIndex > -1) richDays.splice(sourceGunIndex, 1);
+                         }
+                         
+                         break; 
+                     } else {
+                         atamaYap_Simple(pToMove, sourceGun, sourcePos, cizelge, atanacakGunlerListesi); 
+                     }
+                 } 
+                 if (swapDone) break; 
+            } 
+        } 
+        
+        personelKopyasi.forEach(p => {
+            p.atananGunler = atanacakGunlerListesi.get(p.ad) || [];
+            p.kalanNobet = p.hedefNobet - p.atananGunler.length; 
+        });
+        
+        return { cizelge, finalPersonel: personelKopyasi, repaired };
+    }
+    
+    function forceFillKalanNobet(cizelge, ayGunSayisi, personelKopyasi, initialAtananGunlerListesi) {
+        let atamaYapildi = true;
+        const atanacakGunlerListesi = new Map(initialAtananGunlerListesi);
+        
+        while(atamaYapildi) {
+            atamaYapildi = false;
+            
+            const personelIhtiyacSira = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira.length === 0) break; 
+
+            const p = personelIhtiyacSira[0]; 
+
+            let gunDagitimSira = [];
+            for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira.push(g);
+            shuffleArray(gunDagitimSira);
+
+            for (const targetPos of [4, 3]) { 
+                for (const gun of gunDagitimSira) {
+                    
+                    if (targetPos === 4 && cizelge[gun][3] === null) continue;
+                    if (targetPos === 3 && cizelge[gun][2] === null) continue;
+
+                    if (cizelge[gun][targetPos] === null) {
+                        
+                        // Kural: 2. SK Yasağı
+                        if (p.rutbe === 'SK') {
+                            const sklerBugun = cizelge[gun].filter(personelAd => personelKopyasi.find(op => op.ad === personelAd)?.rutbe === 'SK');
+                            if (sklerBugun.length > 0) continue; 
+                        }
+                        
+                        const kontrol = uygunlukKontrol_ZORUNLU(p, gun, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Simple(p, gun, targetPos, cizelge, atanacakGunlerListesi); 
+                            atamaYapildi = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi) break; 
+            }
+            
+            if (!atamaYapildi) {
+                p.kalanNobet = 0; 
+                atamaYapildi = true; 
+            }
+        }
+        
+        personelKopyasi.forEach(p => {
+            p.atananGunler = atanacakGunlerListesi.get(p.ad) || [];
+            p.kalanNobet = p.hedefNobet - p.atananGunler.length; 
+        });
+
+        return { cizelge, finalPersonel: personelKopyasi };
+    }
+
+
+    // -------------------------------------------
+    // Optimizasyon ve Deneme Mantığı (Korundu)
+    // -------------------------------------------
+    
+    function optimizeCizelge() {
+        const ayGunSayisi = parseInt(document.getElementById('ayGunSayisi').value);
+        const DENEME_SAYISI = Math.min(1000, parseInt(document.getElementById('denemeSayisi').value));
+
+        if (isNaN(ayGunSayisi) || ayGunSayisi < 28 || ayGunSayisi > 31) {
+            alert("Lütfen ayın gün sayısı için 28-31 arası geçerli bir değer girin.");
+            return;
+        }
+
+        initializeGlobalConstraints();
+
+        let enIyiCezaPuani = Infinity; 
+        let enAzKalanNobet = Infinity;
+        let enAzMinPersonelIhlali = Infinity; 
+        let enIyiCizelge = null;
+        let enIyiPersonelKopyasi = null;
+        let basariliDenemeSayisi = 0; 
+        let sonPersonelKopyasi = null; 
+        
+        const initialPersonelCopy = JSON.parse(JSON.stringify(personel));
+
+        for (let i = 0; i < DENEME_SAYISI; i++) {
+            
+            const personelKopyasi = JSON.parse(JSON.stringify(initialPersonelCopy.map(p => ({
+                ...p, 
+                kalanNobet: p.hedefNobet, 
+            }))));
+            const atanacakGunlerListesi = new Map(personelKopyasi.map(p => [p.ad, []]));
+            
+            const currentConstraints = JSON.parse(JSON.stringify(globalConstraints));
+            currentConstraints.pairedDuties.forEach(p => p.currentCount = 0);
+
+            let genelIndexler = {}; 
+
+            const { cizelge, finalPersonel } = runNobetAtama(ayGunSayisi, personelKopyasi, atanacakGunlerListesi, genelIndexler, currentConstraints);
+            
+            finalPersonel.forEach(p => {
+                p.atananGunler = atanacakGunlerListesi.get(p.ad) || [];
+            });
+            
+            sonPersonelKopyasi = finalPersonel; 
+
+            const tumNobetlerTamamlandiVeyaEksikKaldi = finalPersonel.every(p => p.kalanNobet >= 0); 
+
+            if (tumNobetlerTamamlandiVeyaEksikKaldi) { 
+                basariliDenemeSayisi++;
+                
+                const currentCezaPuani = calculateSchedulePenalty(finalPersonel); 
+                const kalanNobetToplami = finalPersonel.reduce((sum, p) => sum + p.kalanNobet, 0); 
+                
+                let currentMinPersonelIhlali = 0;
+                cizelge.forEach(gunNobetleri => {
+                    if (gunNobetleri[0] === null) { 
+                        currentMinPersonelIhlali++;
+                    } else if (gunNobetleri.filter(n => n !== null).length < MIN_PERSONEL_PER_DAY) { 
+                        currentMinPersonelIhlali++;
+                    }
+                });
+
+                if (currentMinPersonelIhlali < enAzMinPersonelIhlali ||
+                    (currentMinPersonelIhlali === enAzMinPersonelIhlali && currentCezaPuani < enIyiCezaPuani) ||
+                    (currentMinPersonelIhlali === enAzMinPersonelIhlali && currentCezaPuani === enIyiCezaPuani && kalanNobetToplami < enAzKalanNobet) ) {
+                    
+                    enAzMinPersonelIhlali = currentMinPersonelIhlali;
+                    enIyiCezaPuani = currentCezaPuani;
+                    enAzKalanNobet = kalanNobetToplami;
+                    enIyiCizelge = cizelge;
+                    enIyiPersonelKopyasi = finalPersonel;
+                }
+            }
+        }
+        
+        if (enIyiCizelge) {
+            const atananGunlerMap_Repair = new Map(enIyiPersonelKopyasi.map(p => [p.ad, p.atananGunler || []]));
+            const { cizelge: repairedCizelge, finalPersonel: repairedPersonel } = repairCizelge(enIyiCizelge, ayGunSayisi, enIyiPersonelKopyasi, atananGunlerMap_Repair);
+            
+            enIyiCizelge = repairedCizelge;
+            enIyiPersonelKopyasi = repairedPersonel;
+
+            const atananGunlerMap_Final = new Map(enIyiPersonelKopyasi.map(p => [p.ad, p.atananGunler || []]));
+            const { cizelge: filledCizelge, finalPersonel: filledPersonel } = forceFillKalanNobet(
+                enIyiCizelge, 
+                ayGunSayisi, 
+                enIyiPersonelKopyasi, 
+                atananGunlerMap_Final
+            );
+
+            enIyiCizelge = filledCizelge;
+            enIyiPersonelKopyasi = filledPersonel;
+            
+            let finalViolationCount = 0;
+            enIyiCizelge.forEach(gunNobetleri => {
+                if (gunNobetleri[0] === null) { 
+                    finalViolationCount++;
+                } else if (gunNobetleri.filter(n => n !== null).length < MIN_PERSONEL_PER_DAY) { 
+                    finalViolationCount++;
+                }
+            });
+            enAzMinPersonelIhlali = finalViolationCount;
+            enIyiCezaPuani = calculateSchedulePenalty(enIyiPersonelKopyasi);
+
+            tabloyuGoster(enIyiCizelge, ayGunSayisi, enIyiPersonelKopyasi, DENEME_SAYISI, enIyiCezaPuani, basariliDenemeSayisi, enAzMinPersonelIhlali);
+        } else {
+            tabloyuGoster([], ayGunSayisi, sonPersonelKopyasi, DENEME_SAYISI, Infinity, basariliDenemeSayisi, ayGunSayisi); 
+            document.getElementById('cizelgeSonucu').insertAdjacentHTML('afterbegin', `<h2 style="color: red;">❌ Hata: ${DENEME_SAYISI} denemede de **hedefleri aşmayan** ve tüm katı kısıtlamalara uyan bir çizelge bulunamadı. Lütfen personel sayılarını/hedefleri kontrol edin (Örn: Hedefler çok yüksek olabilir).</h2>`);
+        }
+    }
+
+
+    /**
+     * (Korundu) Beraber Nöbet için Düzeltildi
+     */
+    function runNobetAtama(ayGunSayisi, personelKopyasi, atanacakGunlerListesi, genelIndexler, currentConstraints) {
+        
+        const cizelge = Array.from({ length: ayGunSayisi }, () => [null, null, null, null, null]);
+        
+        // --- FAZ 1: P0 (SK + K) ---
+        const p0_pool = personelKopyasi.filter(p => p.rutbe === 'SK' || p.rutbe === 'K');
+        let atamaYapildi_P0 = true;
+        while (atamaYapildi_P0) {
+            atamaYapildi_P0 = false;
+            const personelIhtiyacSira_P0 = p0_pool
+                .filter(p => p.kalanNobet > 0)
+                .sort((a, b) => b.kalanNobet - a.kalanNobet); 
+            if (personelIhtiyacSira_P0.length === 0) break; 
+
+            for (const p of personelIhtiyacSira_P0) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P0 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P0.push(g);
+                shuffleArray(gunDagitimSira_P0);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P0) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P0 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P0) {
+                    if (cizelge[gun][0] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 0, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P0 = true;
+                            break; 
+                        }
+                    }
+                } 
+                if (atamaYapildi_P0) break; 
+            } 
+            if (!atamaYapildi_P0) break; 
+        }
+        // --- FAZ 1 SONU ---
+
+        
+        // --- FAZ 2: P1 (K + AK) ---
+        const p1_pool = personelKopyasi.filter(p => p.rutbe === 'K' || p.rutbe === 'AK');
+        let atamaYapildi_P1 = true;
+        while (atamaYapildi_P1) {
+            atamaYapildi_P1 = false;
+            const personelIhtiyacSira_P1 = p1_pool
+                .filter(p => p.kalanNobet > 0)
+                .sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P1.length === 0) break; 
+
+            for (const p of personelIhtiyacSira_P1) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P1 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P1.push(g);
+                shuffleArray(gunDagitimSira_P1);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P1) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P1 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P1) {
+                    if (cizelge[gun][1] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 1, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P1 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P1) break;
+            } 
+            if (!atamaYapildi_P1) break;
+        }
+        // --- FAZ 2 SONU ---
+
+
+        // --- FAZ 3: P2 (Tüm Rütbeler) ---
+        let atamaYapildi_P2 = true;
+        while (atamaYapildi_P2) {
+            atamaYapildi_P2 = false;
+            const personelIhtiyacSira_P2 = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P2.length === 0) break; 
+
+            for (const p of personelIhtiyacSira_P2) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P2 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P2.push(g);
+                shuffleArray(gunDagitimSira_P2);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P2) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P2 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P2) {
+                    if (cizelge[gun][2] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 2, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P2 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P2) break;
+            } 
+            if (!atamaYapildi_P2) break;
+        }
+        // --- FAZ 3 SONU ---
+
+
+        // --- FAZ 4: P3 (Tüm Rütbeler) ---
+        let atamaYapildi_P3 = true;
+        while (atamaYapildi_P3) {
+            atamaYapildi_P3 = false;
+            const personelIhtiyacSira_P3 = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P3.length === 0) break;
+
+            for (const p of personelIhtiyacSira_P3) {
+                if (p.kalanNobet <= 0) continue;
+
+                let gunDagitimSira_P3 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P3.push(g);
+                shuffleArray(gunDagitimSira_P3);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P3) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P3 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P3) {
+                    if (cizelge[gun][2] !== null && cizelge[gun][3] === null) { 
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 3, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P3 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P3) break;
+            } 
+            if (!atamaYapildi_P3) break;
+        }
+        // --- FAZ 4 SONU ---
+        
+        // --- FAZ 5: P4 (Tüm Rütbeler) ---
+        let atamaYapildi_P4 = true;
+        while (atamaYapildi_P4) {
+            atamaYapildi_P4 = false;
+            const personelIhtiyacSira_P4 = personelKopyasi.filter(p => p.kalanNobet > 0).sort((a, b) => b.kalanNobet - a.kalanNobet);
+            if (personelIhtiyacSira_P4.length === 0) break;
+
+            for (const p of personelIhtiyacSira_P4) {
+                if (p.kalanNobet <= 0) continue;
+                
+                let gunDagitimSira_P4 = [];
+                for (let g = 0; g < ayGunSayisi; g++) gunDagitimSira_P4.push(g);
+                shuffleArray(gunDagitimSira_P4);
+
+                let partnerName = null;
+                for (const pair of currentConstraints.pairedDuties) {
+                    if (pair.currentCount >= pair.requiredCount) continue;
+                    if (p.ad === pair.personA) partnerName = pair.personB;
+                    else if (p.ad === pair.personB) partnerName = pair.personA;
+                    if (partnerName) break;
+                }
+                if (partnerName) { 
+                    const preferredDays = [];
+                    const otherDays = [];
+                    for (const gun of gunDagitimSira_P4) { 
+                        if (cizelge[gun].includes(partnerName)) preferredDays.push(gun);
+                        else otherDays.push(gun);
+                    }
+                    gunDagitimSira_P4 = [...preferredDays, ...otherDays];
+                }
+
+                for (const gun of gunDagitimSira_P4) {
+                    if (cizelge[gun][3] !== null && cizelge[gun][4] === null) {
+                        const kontrol = uygunlukKontrol(p, gun, cizelge, ayGunSayisi, personelKopyasi, atanacakGunlerListesi);
+                        if (kontrol.uygun) {
+                            atamaYap_Pool(p, gun, 4, cizelge, atanacakGunlerListesi, currentConstraints); 
+                            atamaYapildi_P4 = true;
+                            break; 
+                        }
+                    }
+                }
+                if (atamaYapildi_P4) break;
+            } 
+            if (!atamaYapildi_P4) break;
+        }
+        // --- FAZ 5 SONU ---
+
+        return { cizelge: cizelge, finalPersonel: personelKopyasi };
+    }
+
+
+    // -------------------------------------------
+    // Raporlama ve Kontrol Mekanizması (GÜNCELLENDİ)
+    // -------------------------------------------
+
+    // YENİ: GÜNCELLENMİŞ Excel'e Aktarma Fonksiyonu
+    function exportToExcel() {
+        // 1. Oluşturulan tabloyu ID'sine göre bul
+        const table = document.getElementById('nobetTablosu');
+        if (!table) {
+            alert("Aktarılacak bir çizelge tablosu bulunamadı. Lütfen önce çizelge oluşturun.");
+            return;
+        }
+
+        // 2. Seçilen Yıl ve Ay değerlerini al
+        const yil = document.getElementById('excelYil').value;
+        const aySelect = document.getElementById('excelAy');
+        const ay = aySelect.options[aySelect.selectedIndex].text; // "Ocak", "Şubat" vb.
+
+        // 3. Veriyi manuel olarak oluştur (Array of Arrays)
+        let data = [];
+        
+        // 4. Başlık Sırasını Oluştur (Yıl ve Ay'ı başa ekle)
+        const headers = ['Yıl', 'Ay', 'Gün', '1. Kişi', '2. Kişi', '3. Kişi', '4. Kişi', '5. Kişi'];
+        data.push(headers);
+
+        // 5. Tablo satırlarını (tbody > tr) dolaş
+        const rows = table.rows;
+        for (let i = 1; i < rows.length; i++) { // i=0 başlık satırıdır, atla
+            const row = rows[i];
+            
+            let rowData = [];
+            rowData.push(yil); // Yıl sütunu
+            rowData.push(ay);  // Ay sütunu
+            
+            // Kalan hücreleri (Gün, P1, P2...) ekle
+            for (let j = 0; j < row.cells.length; j++) {
+                rowData.push(row.cells[j].innerText);
+            }
+            
+            data.push(rowData);
+        }
+
+        // 6. SheetJS kullanarak veriyi çalışma sayfasına dönüştür
+        const ws = XLSX.utils.aoa_to_sheet(data);
+        
+        // Sütun genişliklerini ayarla (isteğe bağlı ama güzel görünür)
+        ws['!cols'] = [
+            { wch: 6 },  // Yıl
+            { wch: 10 }, // Ay
+            { wch: 5 },  // Gün
+            { wch: 15 }, // 1. Kişi
+            { wch: 15 }, // 2. Kişi
+            { wch: 15 }, // 3. Kişi
+            { wch: 15 }, // 4. Kişi
+            { wch: 15 }  // 5. Kişi
+        ];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'NobetCizelgesi');
+
+        // 7. Dosya adını Yıl ve Ay'a göre oluştur ve indir
+        const fileName = `nobet_cizelgesi_${yil}_${ay}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+    }
+
+
+    function getRutbeClass(ad, personelListesi) {
+        if (!personelListesi) return ''; 
+        const p = personelListesi.find(p => p.ad === ad);
+        return p ? p.rutbe.toLowerCase() : '';
+    }
+    
+    function getRutbePuan(ad, personelListesi) {
+        if (!personelListesi) return 99;
+        const p = personelListesi.find(p => p.ad === ad);
+        if (!p) return 99;
+        switch(p.rutbe) {
+            case 'SK': return 0;
+            case 'K': return 1;
+            case 'AK': return 2;
+            case 'C': return 3;
+            default: return 99;
+        }
+    }
+
+
+    /**
+     * GÜNCELLENDİ (Excel butonu eklendi)
+     */
+    function tabloyuGoster(cizelge, ayGunSayisi, atanmisPersonel, denemeSayisi, enIyiCezaPuani, basariliDenemeSayisi, minPersonelIhlaliSayisi) {
+        const sonucDiv = document.getElementById('cizelgeSonucu');
+        
+        let html = '<h2>Nöbet Çizelgesi</h2>';
+        
+        // --- Optimizasyon Özeti ---
+        const durumRengi = basariliDenemeSayisi > 0 ? '#e6f7ff' : '#ffe6e6';
+        const durumText = basariliDenemeSayisi > 0 ? 'EN İYİ ÇİZELGE SEÇİLDİ' : 'GEÇERLİ ÇİZELGE BULUNAMADI';
+        html += `<h3 style="background-color: ${durumRengi}; padding: 10px; border-radius: 4px;">
+            🎯 Optimizasyon Sonucu: ${denemeSayisi} Denemeden ${durumText}.
+        </h3>`;
+        html += `<p style="margin-left: 10px;">- Başarılı Deneme (Hedef Aşımı Olmayan, Ardışık İhlali Olmayan) Sayısı: ${basariliDenemeSayisi}</p>`;
+        
+        const toplamGunAsiriSayisi = calculateTotalGunAsiri(atanmisPersonel);
+        
+        html += `<p style="margin-left: 10px;">- En İyi Çizelge Puanı: <strong style="color: blue;">${enIyiCezaPuani === Infinity ? 'Hesaplanamadı' : enIyiCezaPuani}</strong> (Düşük = İyi. Kümelenme + Gün Aşırı cezası içerir.)</p>`;
+        html += `<p style="margin-left: 10px;">- Toplam Gün Aşırı Sayısı (Sadece Sayı): ${toplamGunAsiriSayisi}</p>`;
+        
+        let minPersonelRapor;
+        if (minPersonelIhlaliSayisi === 0) {
+            minPersonelRapor = `<span style="color: green; font-weight: bold;">✔️ Lider (P0) ve 3 Kişi Kuralı: BAŞARIYLA SAĞLANDI.</span>`;
+        } else {
+            minPersonelRapor = `<span style="color: red; font-weight: bold;">❌ LİDER (P0) veya 3 Kişi Kuralı İHLALİ: ${minPersonelIhlaliSayisi} günde eksiklik var!</span>`;
+        }
+        html += `<p style="margin-left: 10px;">- ${minPersonelRapor}</p>`;
+
+
+        // --- Çizelge Tablosu (YENİ: id="nobetTablosu" eklendi) ---
+        html += '<table id="nobetTablosu"><thead><tr><th>Gün</th><th>1. Kişi</th><th>2. Kişi</th><th>3. Kişi</th><th>4. Kişi</th><th>5. Kişi</th></tr></thead><tbody>';
+
+        if (cizelge && cizelge.length > 0) {
+            for (let gun = 0; gun < ayGunSayisi; gun++) {
+                
+                const p0_bos = cizelge[gun][0] === null;
+                const nobetciSayisi = cizelge[gun].filter(n => n !== null).length;
+                let rowClass = '';
+                if (p0_bos || (nobetciSayisi < MIN_PERSONEL_PER_DAY && !p0_bos)) {
+                    rowClass = 'ihlal';
+                }
+
+                html += `<tr class="${rowClass}"><td>${gun + 1}</td>`;
+                
+                // Kıdem Sıralaması
+                let gunNobetleri = cizelge[gun];
+                let p_dolu = gunNobetleri.filter(ad => ad !== null);
+                p_dolu.sort((a, b) => getRutbePuan(a, atanmisPersonel) - getRutbePuan(b, atanmisPersonel));
+                const siraliGun = p_dolu;
+                while(siraliGun.length < 5) siraliGun.push(null);
+
+                siraliGun.forEach(ad => {
+                    const rutbeClass = ad ? getRutbeClass(ad, atanmisPersonel) : '';
+                    html += `<td class="${rutbeClass}">${ad || '-'}</td>`;
+                });
+                html += '</tr>';
+            }
+        }
+        html += '</tbody></table>';
+
+        // --- YENİ: Butonlar (Excel butonu eklendi) ---
+        html += '<button onclick="optimizeCizelge()" style="background-color: #007bff; margin-top: 20px;">🚀 Tekrar Çizelge Oluştur (Optimize)</button>';
+        html += '<button onclick="exportToExcel()" style="background-color: #1a73e8; margin-top: 20px; margin-left: 10px;">⬇️ Excel\'e Aktar</button>';
+
+
+        let raporHtml = '<h2 style="margin-top: 20px;">📊 Detaylı Nöbet Raporu ve Kural Durumu</h2>';
+        let ihlalVar = minPersonelIhlaliSayisi > 0; 
+
+        // --- Bireysel İstatistikler ---
+        raporHtml += '<h3>👤 Bireysel İstatistikler ve Kural İhlalleri:</h3><ul>';
+        
+        if (atanmisPersonel && atanmisPersonel.length > 0) {
+            let toplamKalanNobet = 0;
+            
+            atanmisPersonel.forEach(p => {
+                 const tutulanNobet = p.hedefNobet - p.kalanNobet;
+                 const fark = tutulanNobet - p.hedefNobet;
+                 toplamKalanNobet += p.kalanNobet;
+                 
+                 let hedefDurum;
+                 if (fark > 0) {
+                     ihlalVar = true; 
+                     hedefDurum = `<strong style="color:red;">AŞIM: +${fark} Nöbet</strong>`;
+                 } else if (fark < 0) {
+                     ihlalVar = true; 
+                     hedefDurum = `<span style="color:orange;">Eksik: ${-fark} Nöbet</span>`;
+                 } else {
+                     hedefDurum = `<span style="color:green;">TAMAM</span>`;
+                 }
+                 
+                 raporHtml += `<li><strong>${p.ad} (${p.rutbe}):</strong> Hedef: ${p.hedefNobet}, Tutulan: ${tutulanNobet}, Durum: ${hedefDurum}`;
+                 
+                 const nobetler = (p.atananGunler || []).sort((a, b) => a - b);
+                 let ardArdaIhlal = [];
+                 let gunAsiriSayaci = 0;
+                 
+                 for(let i = 0; i < nobetler.length - 1; i++) {
+                     const farkGun = nobetler[i + 1] - nobetler[i];
+                     if (farkGun === 1) ardArdaIhlal.push(`${nobetler[i] + 1}. ve ${nobetler[i + 1] + 1}. günler`);
+                     if (farkGun === 2) gunAsiriSayaci++;
+                 }
+
+                 if (ardArdaIhlal.length > 0) {
+                     ihlalVar = true;
+                     raporHtml += `<br><span style="color: red; margin-left: 20px;">❌ **Ard Arda Nöbet:** Tespit Edildi.</span>`;
+                 } else {
+                     raporHtml += `<br><span style="color: green; margin-left: 20px;">✔️ **Ard Arda Nöbet:** Tespit Edilmedi.</span>`;
+                 }
+
+                 let gaRaporMetni = `⚠️ **Gün Aşırı Nöbet:** ${gunAsiriSayaci} kez`;
+                 if (p.gunAsiriYasak && gunAsiriSayaci > 0) {
+                     ihlalVar = true;
+                     gaRaporMetni = `<span style="color: red;">❌ ${gaRaporMetni} (KATI YASAK İHLALİ)</span>`;
+                 } else if (gunAsiriSayaci > MAX_GUN_ASIRI) {
+                     ihlalVar = true;
+                     gaRaporMetni = `<span style="color: red;">❌ ${gaRaporMetni} (MAX ${MAX_GUN_ASIRI} SINIRI İHLALİ)</span>`;
+                 } else if (gunAsiriSayaci > 0 && !p.gunAsiriYasak) {
+                     gaRaporMetni = `<span style="color: orange;">${gaRaporMetni} (İzin Verilen Limit: ${gunAsiriSayaci}/${MAX_GUN_ASIRI})</span>`;
+                 } else {
+                     gaRaporMetni = `<span style="color: green;">✔️ **Gün Aşırı Nöbet:** Tespit Edilmedi.</span>`;
+                 }
+                 raporHtml += `<br><span style="margin-left: 20px;">${gaRaporMetni}</span>`;
+
+                 raporHtml += '</li>';
+            });
+            
+            if (toplamKalanNobet > 0) {
+                ihlalVar = true;
+                raporHtml += `<li style="color: red; font-weight: bold; margin-top: 10px;">❌ KOTA İHLALİ: ${toplamKalanNobet} adet nöbet, katı kurallar (İzin/Ardışık/GA-Yasak) nedeniyle atanamadı!</li>`;
+            }
+        }
+        raporHtml += '</ul>'; 
+
+
+        // --- (Korundu) Global Kısıtlama Raporu ---
+        raporHtml += '<h3 style="margin-top: 20px;">🤝 Global Kısıtlamalar Raporu</h3><ul>';
+
+        if (globalConstraints.pairedDuties.length > 0) {
+            globalConstraints.pairedDuties.forEach(pair => {
+                let actualCount = 0;
+                if (cizelge && cizelge.length > 0) {
+                    for (let gun = 0; gun < ayGunSayisi; gun++) {
+                        const dayRoster = cizelge[gun];
+                        if (dayRoster.includes(pair.personA) && dayRoster.includes(pair.personB)) {
+                            actualCount++;
+                        }
+                    }
+                }
+                
+                let pairStatus;
+                if (actualCount >= pair.requiredCount) {
+                    pairStatus = `<span style="color:green;">BAŞARILI</span> (Hedef: ${pair.requiredCount}, Atanan: ${actualCount})`;
+                } else {
+                    pairStatus = `<span style="color:orange;">EKSİK</span> (Hedef: ${pair.requiredCount}, Atanan: ${actualCount})`;
+                    ihlalVar = true; 
+                }
+                raporHtml += `<li><strong>Beraber Nöbet (${pair.personA} & ${pair.personB}):</strong> ${pairStatus}</li>`;
+            });
+        } else {
+            raporHtml += '<li>Beraber nöbet kısıtlaması girilmedi.</li>';
+        }
+
+        if (globalConstraints.mutuallyExclusive.length > 0) {
+            globalConstraints.mutuallyExclusive.forEach(pair => {
+                let violationDays = [];
+                if (cizelge && cizelge.length > 0) {
+                    for (let gun = 0; gun < ayGunSayisi; gun++) {
+                        const dayRoster = cizelge[gun];
+                        if (dayRoster.includes(pair[0]) && dayRoster.includes(pair[1])) {
+                            violationDays.push(gun + 1);
+                        }
+                    }
+                }
+                
+                let exclusiveStatus;
+                if (violationDays.length === 0) {
+                    exclusiveStatus = `<span style="color:green;">BAŞARILI</span> (Aynı gün yazılmadılar)`;
+                } else {
+                    exclusiveStatus = `<span style="color:red;">İHLAL!</span> (Gün: ${violationDays.join(', ')})`;
+                    ihlalVar = true;
+                }
+                raporHtml += `<li><strong>Ayrı Nöbet (${pair[0]} & ${pair[1]}):</strong> ${exclusiveStatus}</li>`;
+            });
+        } else {
+            raporHtml += '<li>Ayrı nöbet kısıtlaması girilmedi.</li>';
+        }
+        raporHtml += '</ul>';
+        // --- BİTİŞ: Global Kısıtlama Raporu ---
+
+
+        // --- Genel Sonuç ---
+        if (!ihlalVar) {
+            raporHtml += '<h3 style="margin-top: 20px; color: green; border-top: 1px dashed #ccc; padding-top: 10px;">✅ TEBRİKLER: Tüm Hedefler ve Kısıtlamalar Başarıyla Sağlandı.</h3>';
+        } else {
+            raporHtml += '<h3 style="margin-top: 20px; color: red; border-top: 1px dashed #ccc; padding-top: 10px;">⚠️ UYARI: Yukarıdaki Raporlarda Belirtilen İhlaller Tespit Edilmiştir.</h3>';
+        }
+        
+        sonucDiv.innerHTML = html + raporHtml;
+    }
+    
+</script>
+</body>
+</html>
